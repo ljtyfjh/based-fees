@@ -73,10 +73,25 @@ npx based-fees suggest --base-fee 1 --tiers
 # 6.00%   1.06 gwei (1060000000 wei)
 # 12.00%  1.12 gwei (1120000000 wei)
 # 24.00%  1.24 gwei (1240000000 wei)
+
+# Compare the same transaction at 0 / 10 / 20 gwei L1 base fee
+npx based-fees compare --gas-preset ethTransfer --base-fee 1 --l1-base-fees 0,10,20
+# l1BaseFee  l1DataFee    total
+# 0          0           0.000021 ETH
+# 10         0.00000128592 0.00002228592 ETH
+# 20         0.00000257184 0.00002357184 ETH
 ```
 
-`--calldata` accepts hex with or without the `0x` prefix and validates it before
-computing, so a typo fails fast with a usage error instead of a fee number.
+`--erc20-transfer <to> --amount <n>` (or `--erc20-approve <spender> --amount <n>`)
+builds the calldata for you, so fee estimates reflect a real call:
+
+```bash
+npx based-fees estimate --gas-preset ethTransfer --base-fee 1 --l1-base-fee 20 \
+  --erc20-transfer 0x1111111111111111111111111111111111111111 --amount 1000
+```
+
+`parseUnits('1.5', 6)` and `formatUnits(1_500_000n, 6)` expose the same decimal math at
+any precision, so you are not limited to gwei and ether.
 
 `--gas-preset` accepts `ethTransfer`, `erc20Transfer`, `erc20Approve`, `swap` and
 `nftMint`; use `--gas-used <n>` for an exact number instead.
@@ -226,6 +241,8 @@ Defaults: `overhead = 188`, `scalar = 684000`.
 | `computeL1DataFee(params)` | OP Stack L1 data fee |
 | `effectiveGasPrice(params)` | `baseFee + priorityFee` |
 | `validateFeeCaps(params)` | Validates fee caps and clamps the payable price |
+| `compareL1BaseFees(params, fees)` | Prices one transaction across several L1 base fees |
+| `parseUnits(value, d)` / `formatUnits(n, d)` | Decimal math at any precision |
 | `suggestMaxFeePerGas(params)` | Suggests a `maxFeePerGas` with a base fee margin |
 | `suggestMaxFeePerGasTiers(params)` | Suggests several margins at once |
 | `isUnlimitedApproval(amount)` | Flags `2^255`+ ERC-20 allowances |
