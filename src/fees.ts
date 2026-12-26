@@ -210,3 +210,41 @@ export function compareL1BaseFees(
     return { l1BaseFee, l1DataFee: breakdown.l1DataFee, total: breakdown.total };
   });
 }
+
+export interface MaxCostParams {
+  gasUsed: bigint;
+  /** Absolute cap per gas, in wei: the worst case price. */
+  maxFeePerGas: bigint;
+  /** ETH sent with the call, in wei. */
+  value?: bigint;
+}
+
+/** Worst case wei a transaction can cost: gasUsed * maxFeePerGas + value. */
+export function maxTransactionCost(params: MaxCostParams): bigint {
+  assertNonNegative(params.gasUsed, 'gasUsed');
+  assertNonNegative(params.maxFeePerGas, 'maxFeePerGas');
+  const value = params.value ?? 0n;
+  assertNonNegative(value, 'value');
+  return params.gasUsed * params.maxFeePerGas + value;
+}
+
+export interface AffordabilityParams extends MaxCostParams {
+  /** Sender balance, in wei. */
+  balance: bigint;
+}
+
+export interface AffordabilityResult {
+  /** Worst case cost of the transaction, in wei. */
+  maxCost: bigint;
+  affordable: boolean;
+  /** How much more wei is needed, or 0 when affordable. */
+  shortfall: bigint;
+}
+
+/** Check whether a balance covers the worst case cost of a transaction. */
+export function checkAffordability(params: AffordabilityParams): AffordabilityResult {
+  assertNonNegative(params.balance, 'balance');
+  const maxCost = maxTransactionCost(params);
+  const affordable = params.balance >= maxCost;
+  return { maxCost, affordable, shortfall: affordable ? 0n : maxCost - params.balance };
+}
