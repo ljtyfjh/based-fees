@@ -57,3 +57,26 @@ export function gweiToWei(gwei: bigint): bigint {
 export function weiToEther(wei: bigint): bigint {
   return wei / WEI_PER_ETHER;
 }
+
+/** Basis points denominator: 10_000 bps == 100%. */
+export const BPS_DENOMINATOR = 10_000n;
+
+export interface BpsSplit {
+  /** The requested portion of the amount. */
+  share: bigint;
+  /** amount - share, so the two parts always add back up exactly. */
+  remainder: bigint;
+}
+
+/**
+ * Split an amount by basis points, keeping wei-level precision exact.
+ *
+ * The share is truncated, so `share + remainder === amount` always holds and no
+ * wei is created or lost.
+ */
+export function splitByBps(amount: bigint, bps: bigint): BpsSplit {
+  if (amount < 0n) throw new RangeError('amount must be non-negative');
+  if (bps < 0n || bps > BPS_DENOMINATOR) throw new RangeError('bps must be between 0 and 10000');
+  const share = (amount * bps) / BPS_DENOMINATOR;
+  return { share, remainder: amount - share };
+}
