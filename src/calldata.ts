@@ -63,3 +63,12 @@ export function normalizeHex(value: string): string {
   const raw = value.startsWith('0x') || value.startsWith('0X') ? value.slice(2) : value;
   return `0x${raw.toLowerCase()}`;
 }
+
+/** Extract the 4-byte function selector from calldata. */
+export function functionSelector(data: string): string {
+  const normalized = normalizeHex(data);
+  if (normalized.length < 10) {
+    throw new RangeError(`calldata is shorter than a 4-byte selector: ${JSON.stringify(data)}`);
+  }
+  return normalized.slice(0, 10);
+}
