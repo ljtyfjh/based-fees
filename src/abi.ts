@@ -76,3 +76,25 @@ export function isUnlimitedApproval(amount: bigint): boolean {
 export function erc20Allowance(owner: string, spender: string): string {
   return `${ERC20_SELECTORS.allowance}${encodeAddress(owner)}${encodeAddress(spender)}`;
 }
+
+function assertWord(word: string): string {
+  const raw = strip0x(word);
+  if (!/^[0-9a-fA-F]{64}$/.test(raw)) {
+    throw new RangeError(`expected a 32-byte ABI word, got ${JSON.stringify(word)}`);
+  }
+  return raw.toLowerCase();
+}
+
+/** Decode a 32-byte ABI word into a uint256. */
+export function decodeUint256(word: string): bigint {
+  return BigInt(`0x${assertWord(word)}`);
+}
+
+/** Decode a 32-byte ABI word into a checksum-agnostic lowercase address. */
+export function decodeAddress(word: string): string {
+  const raw = assertWord(word);
+  if (!/^0{24}[0-9a-f]{40}$/.test(raw)) {
+    throw new RangeError(`word does not encode an address: ${JSON.stringify(word)}`);
+  }
+  return `0x${raw.slice(24)}`;
+}
