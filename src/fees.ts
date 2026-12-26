@@ -1,0 +1,93 @@
+import { calldataGasBreakdown } from './calldata';
+
+/** Default L1 data fee overhead used by OP Stack chains (pre-Ecotone). */
+export const DEFAULT_L1_FEE_OVERHEAD = 188n;
+/** Default L1 data fee scalar used by Base (6 decimals). */
+export const DEFAULT_L1_FEE_SCALAR = 684000n;
+/** Decimal precision applied to the L1 data fee scalar. */
+export const L1_FEE_SCALAR_DECIMALS = 1_000_000n;
+
+export interface L2ExecutionFeeParams {
+  /** Gas consumed by the transaction on L2. */
+  gasUsed: bigint;
+  /** Base fee per gas of the L2 block, in wei. */
+  baseFeePerGas: bigint;
+  /** Priority fee the sender is willing to pay, in wei. */
+  maxPriorityFeePerGas: bigint;
+}
+
+export interface L1DataFeeParams {
+  /** Calldata gas of the transaction (zeroBytes * 4 + nonZeroBytes * 16). */
+  calldataGas: bigint;
+  /** L1 base fee per gas, in wei. */
+  l1BaseFee: bigint;
+  /** Fixed overhead added to calldata gas. */
+  overhead?: bigint;
+  /** Fee scalar applied to the L1 cost, with L1_FEE_SCALAR_DECIMALS precision. */
+  scalar?: bigint;
+}
+
+export interface FeeBreakdownParams extends L2ExecutionFeeParams, Omit<L1DataFeeParams, 'calldataGas'> {
+  /** Raw calldata of the transaction, as bytes or a 0x-prefixed hex string. */
+  calldata: Uint8Array | string;
+}
+
+export interface FeeBreakdown {
+  /** Fee paid for L2 execution, in wei. */
+  l2ExecutionFee: bigint;
+  /** Fee paid for posting the transaction data to L1, in wei. */
+  l1DataFee: bigint;
+  /** Calldata gas derived from the transaction data. */
+  calldataGas: bigint;
+  /** l2ExecutionFee + l1DataFee, in wei. */
+  total: bigint;
+}
+
+function assertNonNegative(value: bigint, label: string): void {
+  if (value < 0n) throw new RangeError(`${label} must be non-negative`);
+}
+
+/** Effective gas price: base fee plus priority fee, in wei. */
+export function effectiveGasPrice(params: Pick<L2ExecutionFeeParams, 'baseFeePerGas' | 'maxPriorityFeePerGas'>): bigint {
+  assertNonNegative(params.baseFeePerGas, 'baseFeePerGas');
+  assertNonNegative(params.maxPriorityFeePerGas, 'maxPriorityFeePerGas');
+  return params.baseFeePerGas + params.maxPriorityFeePerGas;
+}
+
+/** L2 execution fee: gasUsed * (baseFeePerGas + maxPriorityFeePerGas), in wei. */
+export function computeL2ExecutionFee(params: L2ExecutionFeeParams): bigint {
+  assertNonNegative(params.gasUsed, 'gasUsed');
+  return params.gasUsed * effectiveGasPrice(params);
+}
+
+/**
+ * L1 data fee for OP Stack chains (pre-Ecotone formula):
+ * (calldataGas + overhead) * l1BaseFee * scalar / 1e6
+ */
+export function computeL1DataFee(params: L1DataFeeParams): bigint {
+  assertNonNegative(params.calldataGas, 'calldataGas');
+  assertNonNegative(params.l1BaseFee, 'l1BaseFee');
+  const overhead = params.overhead ?? DEFAULT_L1_FEE_OVERHEAD;
+  const scalar = params.scalar ?? DEFAULT_L1_FEE_SCALAR;
+  assertNonNegative(overhead, 'overhead');
+  assertNonNegative(scalar, 'scalar');
+  return ((params.calldataGas + overhead) * params.l1BaseFee * scalar) / L1_FEE_SCALAR_DECIMALS;
+}
+
+/** Full fee breakdown for an L2 transaction: execution fee, L1 data fee and total. */
+export function computeFeeBreakdown(params: FeeBreakdownParams): FeeBreakdown {
+  const { calldataGas } = calldataGasBreakdown(params.calldata);
+  const l2ExecutionFee = computeL2ExecutionFee(params);
+  const l1DataFee = computeL1DataFee({
+    calldataGas,
+    l1BaseFee: params.l1BaseFee,
+    ...(params.overhead === undefined ? {} : { overhead: params.overhead }),
+    ...(params.scalar === undefined ? {} : { scalar: params.scalar }),
+  });
+  return {
+    l2ExecutionFee,
+    l1DataFee,
+    calldataGas,
+    total: l2ExecutionFee + l1DataFee,
+  };
+}
