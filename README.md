@@ -54,6 +54,49 @@ computeL2ExecutionFee({
 computeL1DataFee({ calldataGas: 1_000n, l1BaseFee: parseGwei('20') }); // 16_251_840_000_000n
 ```
 
+## CLI
+
+```bash
+npx based-fees estimate \
+  --gas-used 21000 \
+  --base-fee 1 \
+  --priority-fee 0.001 \
+  --l1-base-fee 20 \
+  --calldata 0x0000ff
+```
+
+```
+calldata gas     : 24 gas
+L2 execution fee : 0.000021 ETH
+L1 data fee      : 0.00000290016 ETH
+total            : 0.00002390016 ETH
+total (gwei)     : 23900.16 gwei
+```
+
+Flags: `--gas-used`, `--base-fee`, `--priority-fee`, `--l1-base-fee`, `--calldata`,
+`--overhead`, `--scalar`. Run with `--help` for the full list.
+
+## Fee cap validation
+
+Before broadcasting, check that the sender's EIP-1559 caps can actually be paid:
+
+```ts
+import { validateFeeCaps } from 'based-fees';
+
+const validation = validateFeeCaps({
+  maxFeePerGas: 120n,
+  maxPriorityFeePerGas: 50n,
+  baseFeePerGas: 100n,
+});
+
+validation.ok;                 // true
+validation.effectiveGasPrice;  // 150n
+validation.clampedGasPrice;    // 120n  (never above maxFeePerGas)
+
+validateFeeCaps({ maxFeePerGas: 100n, maxPriorityFeePerGas: 0n, baseFeePerGas: 200n }).issues;
+// ['max-fee-below-base-fee']
+```
+
 ## Formulas
 
 ### L2 execution fee
@@ -83,6 +126,8 @@ Defaults: `overhead = 188`, `scalar = 684000`.
 | `computeL2ExecutionFee(params)` | `gasUsed * (baseFee + priorityFee)` |
 | `computeL1DataFee(params)` | OP Stack L1 data fee |
 | `effectiveGasPrice(params)` | `baseFee + priorityFee` |
+| `validateFeeCaps(params)` | Validates fee caps and clamps the payable price |
+| `splitByBps(amount, bps)` | Basis-point split that never loses a wei |
 | `calldataGas(data)` | EIP-2028 calldata gas |
 | `calldataGasBreakdown(data)` | Zero/non-zero byte counts plus gas |
 | `toBytes(data)` | Normalize hex string or `Uint8Array` to bytes |
