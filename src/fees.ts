@@ -162,3 +162,31 @@ export function suggestMaxFeePerGas(params: FeeSuggestionParams): bigint {
   const paddedBaseFee = (params.baseFeePerGas * (BPS_DENOMINATOR + margin)) / BPS_DENOMINATOR;
   return paddedBaseFee + params.maxPriorityFeePerGas;
 }
+
+/** Margins used by `suggestMaxFeePerGasTiers`: 6%, 12% and 24% headroom. */
+export const DEFAULT_FEE_TIER_MARGINS_BPS = [600n, 1200n, 2400n] as const;
+
+export interface FeeTier {
+  /** Headroom applied on top of the base fee, in basis points. */
+  marginBps: bigint;
+  /** Suggested max fee per gas for this margin, in wei. */
+  maxFeePerGas: bigint;
+}
+
+export interface FeeTierParams extends FeeSuggestionParams {
+  /** Margins to evaluate; defaults to DEFAULT_FEE_TIER_MARGINS_BPS. */
+  marginsBps?: readonly bigint[];
+}
+
+/** Suggest several max fee caps at once so callers can offer tiers to users. */
+export function suggestMaxFeePerGasTiers(params: FeeTierParams): FeeTier[] {
+  const margins = params.marginsBps ?? DEFAULT_FEE_TIER_MARGINS_BPS;
+  return margins.map((marginBps) => ({
+    marginBps,
+    maxFeePerGas: suggestMaxFeePerGas({
+      baseFeePerGas: params.baseFeePerGas,
+      maxPriorityFeePerGas: params.maxPriorityFeePerGas,
+      baseFeeMarginBps: marginBps,
+    }),
+  }));
+}
