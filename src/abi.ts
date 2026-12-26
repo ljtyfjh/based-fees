@@ -56,6 +56,22 @@ export function erc20BalanceOf(owner: string): string {
   return `${ERC20_SELECTORS.balanceOf}${encodeAddress(owner)}`;
 }
 
+/** Largest value a uint256 can hold. */
+export const MAX_UINT256 = (1n << 256n) - 1n;
+
+/**
+ * Allowances at or above `2^255` are treated as unlimited. Wallets and explorers
+ * use this threshold because contracts commonly grant `type(uint256).max` while a
+ * few use `2^255`.
+ */
+export const UNLIMITED_APPROVAL_THRESHOLD = 1n << 255n;
+
+/** True when an ERC-20 allowance should be treated as unlimited. */
+export function isUnlimitedApproval(amount: bigint): boolean {
+  if (amount < 0n) throw new RangeError('allowance cannot be negative');
+  return amount >= UNLIMITED_APPROVAL_THRESHOLD;
+}
+
 /** `allowance(address,address)` calldata. */
 export function erc20Allowance(owner: string, spender: string): string {
   return `${ERC20_SELECTORS.allowance}${encodeAddress(owner)}${encodeAddress(spender)}`;
