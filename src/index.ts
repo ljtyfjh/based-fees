@@ -38,6 +38,8 @@ export {
   computeFeeBreakdown,
   computeL1DataFee,
   computeL2ExecutionFee,
+  compareL1BaseFees,
+  type L1ComparisonRow,
   effectiveGasPrice,
   validateFeeCaps,
   suggestMaxFeePerGas,
@@ -58,11 +60,14 @@ export {
 
 export {
   BPS_DENOMINATOR,
+  MAX_UNIT_DECIMALS,
   formatEther,
   formatGwei,
+  formatUnits,
   gweiToWei,
   parseEther,
   parseGwei,
+  parseUnits,
   splitByBps,
   weiToEther,
   weiToGwei,

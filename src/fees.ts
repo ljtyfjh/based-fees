@@ -190,3 +190,23 @@ export function suggestMaxFeePerGasTiers(params: FeeTierParams): FeeTier[] {
     }),
   }));
 }
+
+export interface L1ComparisonRow {
+  /** L1 base fee used for this row, in wei. */
+  l1BaseFee: bigint;
+  /** L1 data fee at this base fee, in wei. */
+  l1DataFee: bigint;
+  /** Execution fee plus L1 data fee, in wei. */
+  total: bigint;
+}
+
+/** Same transaction priced against several L1 base fees, so callers can compare. */
+export function compareL1BaseFees(
+  params: Omit<FeeBreakdownParams, 'l1BaseFee'>,
+  l1BaseFees: readonly bigint[],
+): L1ComparisonRow[] {
+  return l1BaseFees.map((l1BaseFee) => {
+    const breakdown = computeFeeBreakdown({ ...params, l1BaseFee });
+    return { l1BaseFee, l1DataFee: breakdown.l1DataFee, total: breakdown.total };
+  });
+}
