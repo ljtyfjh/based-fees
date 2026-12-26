@@ -313,7 +313,9 @@ const UNIT_DECIMALS: Record<string, number> = { wei: 0, gwei: 9, ether: 18 };
 
 /** Convert a value between wei, gwei and ether. */
 export function runUnits(argv: string[]): string {
-  const [unitRaw, valueRaw] = argv;
+  const values = argv.filter((arg) => arg !== '--json');
+  const json = values.length !== argv.length;
+  const [unitRaw, valueRaw] = values;
   if (unitRaw === undefined || valueRaw === undefined) {
     throw new UsageError('usage: based-fees units <wei|gwei|ether> <value>');
   }
@@ -327,6 +329,9 @@ export function runUnits(argv: string[]): string {
     wei = parseUnits(valueRaw, decimals);
   } catch {
     throw new UsageError(`invalid ${unit} value: ${JSON.stringify(valueRaw)}`);
+  }
+  if (json) {
+    return `${JSON.stringify({ wei: wei.toString(), gwei: formatGwei(wei), ether: formatEther(wei) }, null, 2)}\n`;
   }
   return `wei   : ${wei.toString()}\ngwei  : ${formatGwei(wei)}\nether : ${formatEther(wei)}\n`;
 }

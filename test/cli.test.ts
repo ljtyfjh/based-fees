@@ -159,6 +159,11 @@ describe('units and gas limit', () => {
     assert.throws(() => runUnits(['gwei']), UsageError);
   });
 
+  it('emits JSON for units', () => {
+    const parsed = JSON.parse(runUnits(['gwei', '1.5', '--json'])) as Record<string, string>;
+    assert.deepEqual(parsed, { wei: '1500000000', gwei: '1.5', ether: '0.0000000015' });
+  });
+
   it('warns when the gas limit is below the expected usage', () => {
     const output = runCli(['--gas-used', '21000', '--base-fee', '1', '--l1-base-fee', '20', '--gas-limit', '20000']);
     assert.match(output, /gas limit\s+: 20000 gas — gas-limit-below-usage/);
