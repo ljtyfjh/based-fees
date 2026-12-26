@@ -1,0 +1,104 @@
+# based-fees
+
+Fee math for Base (OP Stack) L2 transactions — **zero runtime dependencies**, pure
+`bigint` arithmetic.
+
+Base charges a transaction twice:
+
+1. **L2 execution fee** — paid for running the transaction on Base.
+2. **L1 data fee** — paid for publishing the transaction data to Ethereum.
+
+`based-fees` computes both so you can show an accurate estimate before sending a
+transaction, and audit an existing receipt.
+
+## Install
+
+```bash
+npm install based-fees
+```
+
+## Usage
+
+```ts
+import { computeFeeBreakdown, formatGwei, formatEther } from 'based-fees';
+
+const breakdown = computeFeeBreakdown({
+  gasUsed: 21_000n,
+  baseFeePerGas: 1_000_000_000n,      // 1 gwei
+  maxPriorityFeePerGas: 0n,
+  calldata: '0x0000ff',               // hex string or Uint8Array
+  l1BaseFee: 20_000_000_000n,         // 20 gwei
+});
+
+breakdown.calldataGas;      // 24n
+breakdown.l2ExecutionFee;   // 21000000000000n
+breakdown.l1DataFee;        // 2900160000000n
+breakdown.total;            // 23900160000000n
+
+formatEther(breakdown.total); // '0.00002390016'
+```
+
+### Low level helpers
+
+```ts
+import { calldataGas, computeL1DataFee, computeL2ExecutionFee, parseGwei } from 'based-fees';
+
+calldataGas('0x0000ff');                 // 24n  (2 zero bytes * 4 + 1 non-zero byte * 16)
+
+computeL2ExecutionFee({
+  gasUsed: 21_000n,
+  baseFeePerGas: parseGwei('1'),
+  maxPriorityFeePerGas: parseGwei('0.001'),
+});                                       // 21_021_000_000_000n
+
+computeL1DataFee({ calldataGas: 1_000n, l1BaseFee: parseGwei('20') }); // 16_251_840_000_000n
+```
+
+## Formulas
+
+### L2 execution fee
+
+```
+l2ExecutionFee = gasUsed * (baseFeePerGas + maxPriorityFeePerGas)
+```
+
+### L1 data fee (OP Stack, pre-Ecotone)
+
+```
+calldataGas = zeroBytes * 4 + nonZeroBytes * 16          // EIP-2028
+l1DataFee   = (calldataGas + overhead) * l1BaseFee * scalar / 1e6
+```
+
+Defaults: `overhead = 188`, `scalar = 684000`.
+
+> **Scope:** the L1 data fee uses the pre-Ecotone scalar formula. Chains that price
+> data with EIP-4844 blobs need the Ecotone formula (`blobBaseFee`), which is not
+> implemented yet.
+
+## API
+
+| Export | Description |
+| --- | --- |
+| `computeFeeBreakdown(params)` | Execution fee, L1 data fee, calldata gas and total |
+| `computeL2ExecutionFee(params)` | `gasUsed * (baseFee + priorityFee)` |
+| `computeL1DataFee(params)` | OP Stack L1 data fee |
+| `effectiveGasPrice(params)` | `baseFee + priorityFee` |
+| `calldataGas(data)` | EIP-2028 calldata gas |
+| `calldataGasBreakdown(data)` | Zero/non-zero byte counts plus gas |
+| `toBytes(data)` | Normalize hex string or `Uint8Array` to bytes |
+| `parseGwei` / `formatGwei` | Decimal gwei converters |
+| `parseEther` / `formatEther` | Decimal ether converters |
+| `gweiToWei` / `weiToGwei` / `weiToEther` | Integer unit conversions |
+
+All monetary values are `bigint` wei. Negative inputs throw `RangeError`.
+
+## Development
+
+```bash
+npm install
+npm test     # build + node:test
+```
+
+## License
+
+MIT
