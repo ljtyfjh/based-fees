@@ -98,3 +98,13 @@ export function decodeAddress(word: string): string {
   }
   return `0x${raw.slice(24)}`;
 }
+
+export interface Erc20TransferRequest {
+  to: string;
+  amount: bigint;
+}
+
+/** Encode several `transfer` calls at once, e.g. for a multisend batch. */
+export function erc20BatchTransfer(transfers: readonly Erc20TransferRequest[]): string[] {
+  return transfers.map(({ to, amount }) => erc20Transfer(to, amount));
+}

@@ -25,8 +25,10 @@ export {
   erc20Allowance,
   erc20Approve,
   erc20BalanceOf,
+  erc20BatchTransfer,
   erc20Transfer,
   erc20TransferFrom,
+  type Erc20TransferRequest,
 } from './abi';
 
 export {
