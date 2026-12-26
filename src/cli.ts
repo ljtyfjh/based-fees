@@ -1,8 +1,8 @@
 import { erc20Approve, erc20Transfer } from './abi';
 import { isHex, normalizeHex } from './calldata';
 import { compareL1BaseFees, computeFeeBreakdown, suggestMaxFeePerGas, suggestMaxFeePerGasTiers } from './fees';
-import { gasPreset, gasPresetNames, type GasPresetName } from './gas';
-import { formatEther, formatGwei, parseGwei } from './units';
+import { gasPreset, gasPresetNames, suggestedGasLimit, validateGasLimit, type GasPresetName } from './gas';
+import { formatEther, formatGwei, parseGwei, parseUnits } from './units';
 
 export class UsageError extends Error {
   constructor(message: string) {
@@ -17,6 +17,7 @@ Usage:
   based-fees estimate [options]
   based-fees suggest --base-fee <gwei> [options]
   based-fees compare --base-fee <gwei> --l1-base-fees <list> [options]
+  based-fees units <wei|gwei|ether> <value>
 
 estimate options:
   --gas-used <n>          Gas consumed on L2 (or use --gas-preset)
@@ -28,6 +29,7 @@ estimate options:
   --erc20-transfer <to>   Build transfer calldata (needs --amount)
   --erc20-approve <who>   Build approve calldata (needs --amount)
   --amount <n>            Amount for --erc20-transfer/--erc20-approve
+  --gas-limit <n>         Validate a gas limit against the expected usage
   --overhead <n>          L1 data fee overhead (default: 188)
   --scalar <n>            L1 data fee scalar (default: 684000)
 
@@ -59,6 +61,8 @@ export interface EstimateRequest {
   calldata: string;
   overhead?: bigint;
   scalar?: bigint;
+  /** Optional gas limit to validate against the expected usage. */
+  gasLimit?: bigint;
   /** Emit machine readable JSON instead of a text report. */
   json?: boolean;
 }
@@ -76,6 +80,7 @@ const VALUE_FLAGS = new Set([
   '--erc20-approve',
   '--amount',
   '--l1-base-fees',
+  '--gas-limit',
 ]);
 
 function parseUint(raw: string, flag: string): bigint {
@@ -176,6 +181,7 @@ export function parseCliArgs(argv: string[]): EstimateRequest {
     calldata,
     ...(overhead === undefined ? {} : { overhead }),
     ...(scalar === undefined ? {} : { scalar }),
+    ...(values.has('--gas-limit') ? { gasLimit: parseUint(values.get('--gas-limit') as string, '--gas-limit') } : {}),
     ...(values.has('--json') ? { json: true } : {}),
   };
 }
@@ -296,6 +302,28 @@ export function runCompare(argv: string[]): string {
   return `${header}\n${lines.join('\n')}\n`;
 }
 
+const UNIT_DECIMALS: Record<string, number> = { wei: 0, gwei: 9, ether: 18 };
+
+/** Convert a value between wei, gwei and ether. */
+export function runUnits(argv: string[]): string {
+  const [unitRaw, valueRaw] = argv;
+  if (unitRaw === undefined || valueRaw === undefined) {
+    throw new UsageError('usage: based-fees units <wei|gwei|ether> <value>');
+  }
+  const unit = unitRaw.toLowerCase();
+  const decimals = UNIT_DECIMALS[unit];
+  if (decimals === undefined) {
+    throw new UsageError(`unknown unit ${JSON.stringify(unitRaw)}; known: wei, gwei, ether`);
+  }
+  let wei: bigint;
+  try {
+    wei = parseUnits(valueRaw, decimals);
+  } catch {
+    throw new UsageError(`invalid ${unit} value: ${JSON.stringify(valueRaw)}`);
+  }
+  return `wei   : ${wei.toString()}\ngwei  : ${formatGwei(wei)}\nether : ${formatEther(wei)}\n`;
+}
+
 export interface CliOptions {
   /** Version reported by --version. */
   version?: string;
@@ -307,6 +335,7 @@ export function runCli(argv: string[], options: CliOptions = {}): string {
   if (argv.length === 0 || argv.includes('-h') || argv.includes('--help')) return USAGE;
   if (argv[0] === 'suggest') return runSuggest(argv.slice(1));
   if (argv[0] === 'compare') return runCompare(argv.slice(1));
+  if (argv[0] === 'units') return runUnits(argv.slice(1));
 
   const request = parseCliArgs(argv);
   const breakdown = computeFeeBreakdown({
@@ -340,6 +369,14 @@ export function runCli(argv: string[], options: CliOptions = {}): string {
     ['total', `${formatEther(breakdown.total)} ETH`],
     ['total (gwei)', `${formatGwei(breakdown.total)} gwei`],
   ];
+  if (request.gasLimit !== undefined) {
+    const validation = validateGasLimit({ gasUsed: request.gasUsed, gasLimit: request.gasLimit });
+    const note = validation.ok
+      ? `ok (suggested ${suggestedGasLimit(request.gasUsed)} gas)`
+      : `${validation.issues.join(', ')}; suggested ${suggestedGasLimit(request.gasUsed)} gas`;
+    rows.push(['gas limit', `${request.gasLimit.toString()} gas — ${note}`]);
+  }
+
   const width = Math.max(...rows.map(([label]) => label.length));
   return `${rows.map(([label, value]) => `${label.padEnd(width)} : ${value}`).join('\n')}\n`;
 }

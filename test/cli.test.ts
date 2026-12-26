@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { erc20Transfer } from '../src/abi';
-import { USAGE, UsageError, parseCliArgs, runCli, runCompare, runSuggest } from '../src/cli';
+import { USAGE, UsageError, parseCliArgs, runCli, runCompare, runSuggest, runUnits } from '../src/cli';
 
 describe('parseCliArgs', () => {
   it('parses a full request', () => {
@@ -142,6 +142,31 @@ describe('ERC-20 flags and compare', () => {
 
   it('requires --l1-base-fees for compare', () => {
     assert.throws(() => runCompare(['--gas-used', '21000', '--base-fee', '1']), UsageError);
+  });
+});
+
+describe('units and gas limit', () => {
+  it('converts gwei to wei, gwei and ether', () => {
+    const output = runUnits(['gwei', '1.5']);
+    assert.match(output, /wei   : 1500000000/);
+    assert.match(output, /gwei  : 1\.5/);
+    assert.match(output, /ether : 0\.0000000015/);
+  });
+
+  it('rejects unknown units and bad values', () => {
+    assert.throws(() => runUnits(['nope', '1']), UsageError);
+    assert.throws(() => runUnits(['gwei', 'abc']), UsageError);
+    assert.throws(() => runUnits(['gwei']), UsageError);
+  });
+
+  it('warns when the gas limit is below the expected usage', () => {
+    const output = runCli(['--gas-used', '21000', '--base-fee', '1', '--l1-base-fee', '20', '--gas-limit', '20000']);
+    assert.match(output, /gas limit\s+: 20000 gas — gas-limit-below-usage/);
+  });
+
+  it('accepts an adequate gas limit', () => {
+    const output = runCli(['--gas-used', '21000', '--base-fee', '1', '--l1-base-fee', '20', '--gas-limit', '30000']);
+    assert.match(output, /gas limit\s+: 30000 gas — ok/);
   });
 });
 
