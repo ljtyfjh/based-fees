@@ -1,20 +1,33 @@
 const WEI_PER_GWEI = 1_000_000_000n;
 const WEI_PER_ETHER = 1_000_000_000_000_000_000n;
 
-function parseDecimal(value: string, decimals: number, unitLabel: string): bigint {
+/** Maximum precision accepted by the decimal helpers (uint256 is 78 digits). */
+export const MAX_UNIT_DECIMALS = 76;
+
+function assertDecimals(decimals: number): void {
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > MAX_UNIT_DECIMALS) {
+    throw new RangeError(`decimals must be an integer between 0 and ${MAX_UNIT_DECIMALS}`);
+  }
+}
+
+/** Parse a decimal string with the given precision into an integer value. */
+export function parseUnits(value: string, decimals: number): bigint {
+  assertDecimals(decimals);
   const trimmed = value.trim();
   if (!/^\d*(\.\d*)?$/.test(trimmed) || trimmed === '' || trimmed === '.') {
-    throw new RangeError(`invalid ${unitLabel} value: ${JSON.stringify(value)}`);
+    throw new RangeError(`invalid decimal value: ${JSON.stringify(value)}`);
   }
   const [whole = '0', fraction = ''] = trimmed.split('.');
   if (fraction.length > decimals) {
-    throw new RangeError(`${unitLabel} supports at most ${decimals} decimals, got ${fraction.length}`);
+    throw new RangeError(`value supports at most ${decimals} decimals, got ${fraction.length}`);
   }
   const padded = fraction.padEnd(decimals, '0');
   return BigInt(whole) * 10n ** BigInt(decimals) + BigInt(padded === '' ? '0' : padded);
 }
 
-function formatDecimal(value: bigint, decimals: number, maxFractionDigits: number): string {
+/** Format an integer value with the given precision, trimming trailing zeros. */
+export function formatUnits(value: bigint, decimals: number, maxFractionDigits = decimals): string {
+  assertDecimals(decimals);
   if (value < 0n) throw new RangeError('value must be non-negative');
   const base = 10n ** BigInt(decimals);
   const whole = value / base;
@@ -25,22 +38,22 @@ function formatDecimal(value: bigint, decimals: number, maxFractionDigits: numbe
 
 /** Parse a decimal gwei string into wei. */
 export function parseGwei(value: string): bigint {
-  return parseDecimal(value, 9, 'gwei');
+  return parseUnits(value, 9);
 }
 
 /** Format wei as a gwei string, trimming trailing zeros. */
 export function formatGwei(wei: bigint, maxFractionDigits = 9): string {
-  return formatDecimal(wei, 9, maxFractionDigits);
+  return formatUnits(wei, 9, maxFractionDigits);
 }
 
 /** Parse a decimal ether string into wei. */
 export function parseEther(value: string): bigint {
-  return parseDecimal(value, 18, 'ether');
+  return parseUnits(value, 18);
 }
 
 /** Format wei as an ether string, trimming trailing zeros. */
 export function formatEther(wei: bigint, maxFractionDigits = 18): string {
-  return formatDecimal(wei, 18, maxFractionDigits);
+  return formatUnits(wei, 18, maxFractionDigits);
 }
 
 /** Convert wei to gwei using integer division (truncating). */
