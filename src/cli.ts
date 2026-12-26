@@ -44,6 +44,7 @@ suggest options:
 
 common options:
   --json                  Emit JSON instead of a text report
+  -v, --version           Print the version
   -h, --help              Show this help
 `;
 
@@ -295,8 +296,14 @@ export function runCompare(argv: string[]): string {
   return `${header}\n${lines.join('\n')}\n`;
 }
 
+export interface CliOptions {
+  /** Version reported by --version. */
+  version?: string;
+}
+
 /** Format an estimate report for the given CLI arguments. */
-export function runCli(argv: string[]): string {
+export function runCli(argv: string[], options: CliOptions = {}): string {
+  if (argv.includes('--version') || argv.includes('-v')) return `${options.version ?? 'unknown'}\n`;
   if (argv.length === 0 || argv.includes('-h') || argv.includes('--help')) return USAGE;
   if (argv[0] === 'suggest') return runSuggest(argv.slice(1));
   if (argv[0] === 'compare') return runCompare(argv.slice(1));

@@ -172,6 +172,12 @@ describe('runCli', () => {
     assert.equal(parsed.totalEth, '0.00002390016');
   });
 
+  it('prints the version', () => {
+    assert.equal(runCli(['--version'], { version: '1.2.3' }), '1.2.3\n');
+    assert.equal(runCli(['-v'], { version: '1.2.3' }), '1.2.3\n');
+    assert.equal(runCli(['--version']), 'unknown\n');
+  });
+
   it('surfaces invalid calldata', () => {
     assert.throws(() => runCli(['--gas-used', '1', '--base-fee', '1', '--l1-base-fee', '1', '--calldata', '0xzz']), UsageError);
   });
