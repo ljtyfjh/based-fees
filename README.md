@@ -80,6 +80,16 @@ npx based-fees compare --gas-preset ethTransfer --base-fee 1 --l1-base-fees 0,10
 # 0          0           0.000021 ETH
 # 10         0.00000128592 0.00002228592 ETH
 # 20         0.00000257184 0.00002357184 ETH
+
+# Convert between units
+npx based-fees units gwei 1.5
+# wei   : 1500000000
+# gwei  : 1.5
+# ether : 0.0000000015
+
+# Validate a gas limit against the expected usage
+npx based-fees estimate --gas-used 21000 --base-fee 1 --l1-base-fee 20 --gas-limit 20000
+# gas limit        : 20000 gas — gas-limit-below-usage; suggested 23100 gas
 ```
 
 `--erc20-transfer <to> --amount <n>` (or `--erc20-approve <spender> --amount <n>`)
@@ -268,6 +278,8 @@ Defaults: `overhead = 188`, `scalar = 684000`.
 | `isUnlimitedApproval(amount)` | Flags `2^255`+ ERC-20 allowances |
 | `normalizeHex(value)` / `isHex(value)` | Validate and normalize hex input |
 | `gasPreset(name)` | Gas usage estimate for a common transaction |
+| `validateGasLimit(params)` / `suggestedGasLimit(n)` | Gas limit validation and headroom |
+| `decodeAddress(word)` / `decodeUint256(word)` | Decode 32-byte ABI words |
 | `erc20Transfer` / `erc20Approve` / … | ERC-20 calldata encoders |
 | `encodeUint256` / `encodeAddress` | Raw ABI word encoders |
 | `splitByBps(amount, bps)` | Basis-point split that never loses a wei |
