@@ -48,3 +48,18 @@ export function calldataGasBreakdown(data: Uint8Array | string): CalldataGasBrea
 export function calldataGas(data: Uint8Array | string): bigint {
   return calldataGasBreakdown(data).calldataGas;
 }
+
+/** True when the value is a valid, even-length hex string with an optional 0x prefix. */
+export function isHex(value: string): boolean {
+  const raw = value.startsWith('0x') || value.startsWith('0X') ? value.slice(2) : value;
+  return /^[0-9a-fA-F]*$/.test(raw) && raw.length % 2 === 0;
+}
+
+/** Normalize hex input to lowercase, 0x-prefixed, even-length form. */
+export function normalizeHex(value: string): string {
+  if (!isHex(value)) {
+    throw new RangeError(`invalid hex value: ${JSON.stringify(value)}`);
+  }
+  const raw = value.startsWith('0x') || value.startsWith('0X') ? value.slice(2) : value;
+  return `0x${raw.toLowerCase()}`;
+}
