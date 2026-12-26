@@ -1,5 +1,6 @@
+import { erc20Approve, erc20Transfer } from './abi';
 import { isHex, normalizeHex } from './calldata';
-import { computeFeeBreakdown, suggestMaxFeePerGas, suggestMaxFeePerGasTiers } from './fees';
+import { compareL1BaseFees, computeFeeBreakdown, suggestMaxFeePerGas, suggestMaxFeePerGasTiers } from './fees';
 import { gasPreset, gasPresetNames, type GasPresetName } from './gas';
 import { formatEther, formatGwei, parseGwei } from './units';
 
@@ -15,6 +16,7 @@ export const USAGE = `based-fees — estimate Base (OP Stack) L2 transaction fee
 Usage:
   based-fees estimate [options]
   based-fees suggest --base-fee <gwei> [options]
+  based-fees compare --base-fee <gwei> --l1-base-fees <list> [options]
 
 estimate options:
   --gas-used <n>          Gas consumed on L2 (or use --gas-preset)
@@ -23,8 +25,16 @@ estimate options:
   --priority-fee <gwei>   Max priority fee per gas (default: 0)
   --l1-base-fee <gwei>    L1 base fee per gas (required)
   --calldata <hex>        Transaction calldata (default: 0x)
+  --erc20-transfer <to>   Build transfer calldata (needs --amount)
+  --erc20-approve <who>   Build approve calldata (needs --amount)
+  --amount <n>            Amount for --erc20-transfer/--erc20-approve
   --overhead <n>          L1 data fee overhead (default: 188)
   --scalar <n>            L1 data fee scalar (default: 684000)
+
+compare options:
+  --base-fee <gwei>       L2 base fee per gas (required)
+  --l1-base-fees <list>   Comma separated L1 base fees in gwei (required)
+  --gas-used <n> | --gas-preset <name>
 
 suggest options:
   --base-fee <gwei>       L2 base fee per gas (required)
@@ -61,6 +71,10 @@ const VALUE_FLAGS = new Set([
   '--overhead',
   '--scalar',
   '--gas-preset',
+  '--erc20-transfer',
+  '--erc20-approve',
+  '--amount',
+  '--l1-base-fees',
 ]);
 
 function parseUint(raw: string, flag: string): bigint {
@@ -110,6 +124,29 @@ function resolvePresetGas(name: string): bigint {
   }
 }
 
+function resolveCalldata(values: Map<string, string>): string {
+  const to = values.get('--erc20-transfer');
+  const spender = values.get('--erc20-approve');
+  if (to && spender) {
+    throw new UsageError('use either --erc20-transfer or --erc20-approve, not both');
+  }
+  if ((to || spender) && values.has('--calldata')) {
+    throw new UsageError('--calldata cannot be combined with --erc20-transfer/--erc20-approve');
+  }
+  if (to || spender) {
+    if (!values.has('--amount')) {
+      throw new UsageError('--amount is required with --erc20-transfer/--erc20-approve');
+    }
+    const amount = parseUint(values.get('--amount') as string, '--amount');
+    return to ? erc20Transfer(to, amount) : erc20Approve(spender as string, amount);
+  }
+  const raw = values.get('--calldata') ?? '0x';
+  if (!isHex(raw)) {
+    throw new UsageError(`invalid calldata ${JSON.stringify(raw)}: expected an even-length hex string`);
+  }
+  return normalizeHex(raw);
+}
+
 /** Parse CLI arguments into a validated estimate request. */
 export function parseCliArgs(argv: string[]): EstimateRequest {
   const args = argv[0] === 'estimate' ? argv.slice(1) : argv;
@@ -123,10 +160,7 @@ export function parseCliArgs(argv: string[]): EstimateRequest {
     throw new UsageError(`missing required option(s): ${missing.join(', ')}`);
   }
 
-  const calldataRaw = values.get('--calldata') ?? '0x';
-  if (!isHex(calldataRaw)) {
-    throw new UsageError(`invalid calldata ${JSON.stringify(calldataRaw)}: expected an even-length hex string`);
-  }
+  const calldata = resolveCalldata(values);
 
   const overhead = values.has('--overhead') ? parseUint(values.get('--overhead') as string, '--overhead') : undefined;
   const scalar = values.has('--scalar') ? parseUint(values.get('--scalar') as string, '--scalar') : undefined;
@@ -138,7 +172,7 @@ export function parseCliArgs(argv: string[]): EstimateRequest {
     baseFeePerGas: parseGweiFlag(values.get('--base-fee') as string, '--base-fee'),
     maxPriorityFeePerGas: parseGweiFlag(values.get('--priority-fee') ?? '0', '--priority-fee'),
     l1BaseFeePerGas: parseGweiFlag(values.get('--l1-base-fee') as string, '--l1-base-fee'),
-    calldata: normalizeHex(calldataRaw),
+    calldata,
     ...(overhead === undefined ? {} : { overhead }),
     ...(scalar === undefined ? {} : { scalar }),
     ...(values.has('--json') ? { json: true } : {}),
@@ -215,10 +249,57 @@ export function runSuggest(argv: string[]): string {
   return `maxFeePerGas : ${formatGwei(suggested)} gwei (${suggested.toString()} wei)\n`;
 }
 
+const COMPARE_FLAGS = new Set([...VALUE_FLAGS, '--l1-base-fees']);
+
+/** Format a comparison of the same transaction across L1 base fees. */
+export function runCompare(argv: string[]): string {
+  const values = collectFlags(argv, COMPARE_FLAGS, COMMON_BOOLEAN_FLAGS);
+  const l1Raw = values.get('--l1-base-fees');
+  if (!values.has('--base-fee')) throw new UsageError('missing required option(s): --base-fee');
+  if (!l1Raw) throw new UsageError('missing required option(s): --l1-base-fees');
+  if (!values.has('--gas-used') && !values.has('--gas-preset')) {
+    throw new UsageError('missing required option(s): --gas-used or --gas-preset');
+  }
+
+  const rows = compareL1BaseFees(
+    {
+      gasUsed: values.has('--gas-used')
+        ? parseUint(values.get('--gas-used') as string, '--gas-used')
+        : resolvePresetGas(values.get('--gas-preset') as string),
+      baseFeePerGas: parseGweiFlag(values.get('--base-fee') as string, '--base-fee'),
+      maxPriorityFeePerGas: parseGweiFlag(values.get('--priority-fee') ?? '0', '--priority-fee'),
+      calldata: resolveCalldata(values),
+    },
+    l1Raw.split(',').map((part) => parseGweiFlag(part.trim(), '--l1-base-fees')),
+  );
+
+  if (values.has('--json')) {
+    return `${JSON.stringify(
+      rows.map((row) => ({
+        l1BaseFeeWei: row.l1BaseFee.toString(),
+        l1BaseFeeGwei: formatGwei(row.l1BaseFee),
+        l1DataFeeWei: row.l1DataFee.toString(),
+        totalWei: row.total.toString(),
+        totalEth: formatEther(row.total),
+      })),
+      null,
+      2,
+    )}\n`;
+  }
+
+  const header = 'l1BaseFee  l1DataFee    total';
+  const lines = rows.map(
+    (row) =>
+      `${formatGwei(row.l1BaseFee).padEnd(10)} ${formatEther(row.l1DataFee).padEnd(11)} ${formatEther(row.total)} ETH`,
+  );
+  return `${header}\n${lines.join('\n')}\n`;
+}
+
 /** Format an estimate report for the given CLI arguments. */
 export function runCli(argv: string[]): string {
   if (argv.length === 0 || argv.includes('-h') || argv.includes('--help')) return USAGE;
   if (argv[0] === 'suggest') return runSuggest(argv.slice(1));
+  if (argv[0] === 'compare') return runCompare(argv.slice(1));
 
   const request = parseCliArgs(argv);
   const breakdown = computeFeeBreakdown({

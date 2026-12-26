@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { USAGE, UsageError, parseCliArgs, runCli, runSuggest } from '../src/cli';
+import { erc20Transfer } from '../src/abi';
+import { USAGE, UsageError, parseCliArgs, runCli, runCompare, runSuggest } from '../src/cli';
 
 describe('parseCliArgs', () => {
   it('parses a full request', () => {
@@ -104,6 +105,43 @@ describe('runSuggest', () => {
     assert.equal(parsed.length, 3);
     assert.equal(parsed[1]?.marginPercent, '12.00%');
     assert.equal(parsed[1]?.maxFeePerGasGwei, '1.12');
+  });
+});
+
+describe('ERC-20 flags and compare', () => {
+  const TO = '0x1111111111111111111111111111111111111111';
+  const base = ['--gas-preset', 'ethTransfer', '--base-fee', '1', '--l1-base-fee', '20'];
+
+  it('builds transfer calldata from flags', () => {
+    const viaFlags = runCli([...base, '--erc20-transfer', TO, '--amount', '1000']);
+    const viaHex = runCli([...base, '--calldata', erc20Transfer(TO, 1_000n)]);
+    assert.equal(viaFlags, viaHex);
+  });
+
+  it('requires --amount for ERC-20 flags', () => {
+    assert.throws(() => runCli([...base, '--erc20-transfer', TO]), UsageError);
+  });
+
+  it('rejects mixing --calldata with ERC-20 flags', () => {
+    assert.throws(() => runCli([...base, '--erc20-transfer', TO, '--amount', '1', '--calldata', '0x00']), UsageError);
+  });
+
+  it('compares several L1 base fees', () => {
+    const output = runCompare(['--gas-used', '21000', '--base-fee', '1', '--l1-base-fees', '0,10,20']);
+    assert.match(output, /l1BaseFee/);
+    assert.equal(output.trim().split('\n').length, 4);
+  });
+
+  it('emits JSON for compare', () => {
+    const parsed = JSON.parse(runCompare(['--gas-used', '21000', '--base-fee', '1', '--l1-base-fees', '0,20', '--json'])) as Array<
+      Record<string, string>
+    >;
+    assert.equal(parsed.length, 2);
+    assert.equal(parsed[0]?.l1DataFeeWei, '0');
+  });
+
+  it('requires --l1-base-fees for compare', () => {
+    assert.throws(() => runCompare(['--gas-used', '21000', '--base-fee', '1']), UsageError);
   });
 });
 
