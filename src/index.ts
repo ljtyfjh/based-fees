@@ -15,18 +15,25 @@ export {
   computeL1DataFee,
   computeL2ExecutionFee,
   effectiveGasPrice,
+  validateFeeCaps,
   type FeeBreakdown,
   type FeeBreakdownParams,
+  type FeeCapIssue,
+  type FeeCapParams,
+  type FeeCapValidation,
   type L1DataFeeParams,
   type L2ExecutionFeeParams,
 } from './fees';
 
 export {
+  BPS_DENOMINATOR,
   formatEther,
   formatGwei,
   gweiToWei,
   parseEther,
   parseGwei,
+  splitByBps,
   weiToEther,
   weiToGwei,
+  type BpsSplit,
 } from './units';

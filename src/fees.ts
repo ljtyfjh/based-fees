@@ -91,3 +91,46 @@ export function computeFeeBreakdown(params: FeeBreakdownParams): FeeBreakdown {
     total: l2ExecutionFee + l1DataFee,
   };
 }
+
+export type FeeCapIssue = 'priority-fee-exceeds-max-fee' | 'max-fee-below-base-fee';
+
+export interface FeeCapParams {
+  /** Absolute fee cap the sender accepts, in wei (EIP-1559 maxFeePerGas). */
+  maxFeePerGas: bigint;
+  /** Tip the sender offers to the block producer, in wei. */
+  maxPriorityFeePerGas: bigint;
+  /** Base fee of the L2 block, in wei. */
+  baseFeePerGas: bigint;
+}
+
+export interface FeeCapValidation {
+  /** True when no issue was detected. */
+  ok: boolean;
+  /** Problems found while validating the fee caps. */
+  issues: FeeCapIssue[];
+  /** baseFeePerGas + maxPriorityFeePerGas, in wei. */
+  effectiveGasPrice: bigint;
+  /** What the sender can actually pay: the effective price capped by maxFeePerGas. */
+  clampedGasPrice: bigint;
+}
+
+/**
+ * Validate EIP-1559 fee caps and derive the price the sender can actually pay.
+ *
+ * A transaction whose max fee is below the block base fee cannot be included,
+ * and a priority fee above the absolute cap is meaningless.
+ */
+export function validateFeeCaps(params: FeeCapParams): FeeCapValidation {
+  assertNonNegative(params.maxFeePerGas, 'maxFeePerGas');
+  assertNonNegative(params.maxPriorityFeePerGas, 'maxPriorityFeePerGas');
+  assertNonNegative(params.baseFeePerGas, 'baseFeePerGas');
+
+  const issues: FeeCapIssue[] = [];
+  if (params.maxPriorityFeePerGas > params.maxFeePerGas) issues.push('priority-fee-exceeds-max-fee');
+  if (params.maxFeePerGas < params.baseFeePerGas) issues.push('max-fee-below-base-fee');
+
+  const effectiveGasPrice = params.baseFeePerGas + params.maxPriorityFeePerGas;
+  const clampedGasPrice = effectiveGasPrice > params.maxFeePerGas ? params.maxFeePerGas : effectiveGasPrice;
+
+  return { ok: issues.length === 0, issues, effectiveGasPrice, clampedGasPrice };
+}
