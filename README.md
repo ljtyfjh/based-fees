@@ -227,6 +227,18 @@ validateFeeCaps({ maxFeePerGas: 100n, maxPriorityFeePerGas: 0n, baseFeePerGas: 2
 // ['max-fee-below-base-fee']
 ```
 
+## Examples
+
+Runnable scripts live in `examples/`:
+
+```bash
+npm run build
+node examples/estimate.mjs
+```
+
+It prices a real ERC-20 transfer, so you can see the calldata, both fee parts and
+the total in one place.
+
 ## Affordability and calldata inspection
 
 Before submitting, check the worst case cost against the balance and identify which
@@ -277,6 +289,8 @@ Defaults: `overhead = 188`, `scalar = 684000`.
 | `compareL1BaseFees(params, fees)` | Prices one transaction across several L1 base fees |
 | `checkAffordability(params)` | Worst case cost vs. balance, with shortfall |
 | `functionSelector(calldata)` | Extracts the 4-byte selector |
+| `calldataStats(data)` | Byte counts and calldata gas |
+| `joinHex(...parts)` | Concatenates hex fragments |
 | `parseUnits(value, d)` / `formatUnits(n, d)` | Decimal math at any precision |
 | `suggestMaxFeePerGas(params)` | Suggests a `maxFeePerGas` with a base fee margin |
 | `suggestMaxFeePerGasTiers(params)` | Suggests several margins at once |
