@@ -30,6 +30,7 @@ estimate options:
   --erc20-approve <who>   Build approve calldata (needs --amount)
   --amount <n>            Amount for --erc20-transfer/--erc20-approve
   --gas-limit <n>         Validate a gas limit against the expected usage
+  --block-gas-limit <n>   Chain ceiling for the gas limit check
   --overhead <n>          L1 data fee overhead (default: 188)
   --scalar <n>            L1 data fee scalar (default: 684000)
 
@@ -63,6 +64,8 @@ export interface EstimateRequest {
   scalar?: bigint;
   /** Optional gas limit to validate against the expected usage. */
   gasLimit?: bigint;
+  /** Optional chain ceiling (e.g. current block gas limit) for the same check. */
+  blockGasLimit?: bigint;
   /** Emit machine readable JSON instead of a text report. */
   json?: boolean;
 }
@@ -81,6 +84,7 @@ const VALUE_FLAGS = new Set([
   '--amount',
   '--l1-base-fees',
   '--gas-limit',
+  '--block-gas-limit',
 ]);
 
 function parseUint(raw: string, flag: string): bigint {
@@ -182,6 +186,9 @@ export function parseCliArgs(argv: string[]): EstimateRequest {
     ...(overhead === undefined ? {} : { overhead }),
     ...(scalar === undefined ? {} : { scalar }),
     ...(values.has('--gas-limit') ? { gasLimit: parseUint(values.get('--gas-limit') as string, '--gas-limit') } : {}),
+    ...(values.has('--block-gas-limit')
+      ? { blockGasLimit: parseUint(values.get('--block-gas-limit') as string, '--block-gas-limit') }
+      : {}),
     ...(values.has('--json') ? { json: true } : {}),
   };
 }
@@ -370,7 +377,11 @@ export function runCli(argv: string[], options: CliOptions = {}): string {
     ['total (gwei)', `${formatGwei(breakdown.total)} gwei`],
   ];
   if (request.gasLimit !== undefined) {
-    const validation = validateGasLimit({ gasUsed: request.gasUsed, gasLimit: request.gasLimit });
+    const validation = validateGasLimit({
+      gasUsed: request.gasUsed,
+      gasLimit: request.gasLimit,
+      ...(request.blockGasLimit === undefined ? {} : { blockGasLimit: request.blockGasLimit }),
+    });
     const note = validation.ok
       ? `ok (suggested ${suggestedGasLimit(request.gasUsed)} gas)`
       : `${validation.issues.join(', ')}; suggested ${suggestedGasLimit(request.gasUsed)} gas`;

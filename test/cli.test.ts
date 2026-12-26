@@ -168,6 +168,22 @@ describe('units and gas limit', () => {
     const output = runCli(['--gas-used', '21000', '--base-fee', '1', '--l1-base-fee', '20', '--gas-limit', '30000']);
     assert.match(output, /gas limit\s+: 30000 gas — ok/);
   });
+
+  it('checks the gas limit against a chain ceiling', () => {
+    const output = runCli([
+      '--gas-used',
+      '21000',
+      '--base-fee',
+      '1',
+      '--l1-base-fee',
+      '20',
+      '--gas-limit',
+      '40000000',
+      '--block-gas-limit',
+      '30000000',
+    ]);
+    assert.match(output, /gas-limit-above-block-limit/);
+  });
 });
 
 describe('runCli', () => {
