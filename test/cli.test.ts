@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { USAGE, UsageError, parseCliArgs, runCli } from '../src/cli';
+
+describe('parseCliArgs', () => {
+  it('parses a full request', () => {
+    const request = parseCliArgs([
+      'estimate',
+      '--gas-used',
+      '21000',
+      '--base-fee',
+      '1',
+      '--priority-fee',
+      '0.001',
+      '--l1-base-fee',
+      '20',
+      '--calldata',
+      '0x0000ff',
+      '--overhead',
+      '188',
+      '--scalar',
+      '684000',
+    ]);
+    assert.equal(request.gasUsed, 21_000n);
+    assert.equal(request.baseFeePerGas, 1_000_000_000n);
+    assert.equal(request.maxPriorityFeePerGas, 1_000_000n);
+    assert.equal(request.l1BaseFeePerGas, 20_000_000_000n);
+    assert.equal(request.calldata, '0x0000ff');
+    assert.equal(request.overhead, 188n);
+    assert.equal(request.scalar, 684000n);
+  });
+
+  it('applies defaults', () => {
+    const request = parseCliArgs(['--gas-used', '21000', '--base-fee', '1', '--l1-base-fee', '20']);
+    assert.equal(request.maxPriorityFeePerGas, 0n);
+    assert.equal(request.calldata, '0x');
+    assert.equal(request.overhead, undefined);
+    assert.equal(request.scalar, undefined);
+  });
+
+  it('rejects unknown arguments', () => {
+    assert.throws(() => parseCliArgs(['--nope', '1']), UsageError);
+  });
+
+  it('rejects missing options', () => {
+    assert.throws(() => parseCliArgs(['--gas-used', '21000']), /missing required option/);
+  });
+
+  it('rejects malformed numbers', () => {
+    assert.throws(() => parseCliArgs(['--gas-used', '2.5', '--base-fee', '1', '--l1-base-fee', '20']), UsageError);
+    assert.throws(() => parseCliArgs(['--gas-used', '21000', '--base-fee', 'x', '--l1-base-fee', '20']), UsageError);
+  });
+
+  it('rejects a flag without a value', () => {
+    assert.throws(() => parseCliArgs(['--gas-used']), /requires a value/);
+  });
+});
+
+describe('runCli', () => {
+  it('prints usage when no arguments are given', () => {
+    assert.equal(runCli([]), USAGE);
+  });
+
+  it('prints usage for --help', () => {
+    assert.equal(runCli(['--help']), USAGE);
+  });
+
+  it('renders an estimate report', () => {
+    const output = runCli(['estimate', '--gas-used', '21000', '--base-fee', '1', '--l1-base-fee', '20', '--calldata', '0x0000ff']);
+    assert.match(output, /calldata gas\s+: 24 gas/);
+    assert.match(output, /L2 execution fee\s+: 0\.000021 ETH/);
+    assert.match(output, /L1 data fee\s+: 0\.00000290016 ETH/);
+    assert.match(output, /total\s+: 0\.00002390016 ETH/);
+  });
+
+  it('surfaces invalid calldata', () => {
+    assert.throws(() => runCli(['--gas-used', '1', '--base-fee', '1', '--l1-base-fee', '1', '--calldata', '0xzz']), RangeError);
+  });
+});
