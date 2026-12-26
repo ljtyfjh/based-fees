@@ -1,5 +1,5 @@
 import { erc20Approve, erc20Transfer } from './abi';
-import { isHex, normalizeHex } from './calldata';
+import { calldataStats, isHex, normalizeHex } from './calldata';
 import { compareL1BaseFees, computeFeeBreakdown, suggestMaxFeePerGas, suggestMaxFeePerGasTiers } from './fees';
 import { gasPreset, gasPresetNames, suggestedGasLimit, validateGasLimit, type GasPresetName } from './gas';
 import { formatEther, formatGwei, parseGwei, parseUnits } from './units';
@@ -355,10 +355,15 @@ export function runCli(argv: string[], options: CliOptions = {}): string {
     ...(request.scalar === undefined ? {} : { scalar: request.scalar }),
   });
 
+  const stats = calldataStats(request.calldata);
+
   if (request.json) {
     return `${JSON.stringify(
       {
         calldataGas: breakdown.calldataGas.toString(),
+        calldataBytes: stats.bytes,
+        zeroBytes: stats.zeroBytes,
+        nonZeroBytes: stats.nonZeroBytes,
         l2ExecutionFeeWei: breakdown.l2ExecutionFee.toString(),
         l1DataFeeWei: breakdown.l1DataFee.toString(),
         totalWei: breakdown.total.toString(),
@@ -371,6 +376,7 @@ export function runCli(argv: string[], options: CliOptions = {}): string {
 
   const rows: Array<[string, string]> = [
     ['calldata gas', `${breakdown.calldataGas.toString()} gas`],
+    ['calldata bytes', `${stats.bytes} bytes (${stats.zeroBytes} zero, ${stats.nonZeroBytes} non-zero)`],
     ['L2 execution fee', `${formatEther(breakdown.l2ExecutionFee)} ETH`],
     ['L1 data fee', `${formatEther(breakdown.l1DataFee)} ETH`],
     ['total', `${formatEther(breakdown.total)} ETH`],

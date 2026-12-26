@@ -198,6 +198,7 @@ describe('runCli', () => {
   it('renders an estimate report', () => {
     const output = runCli(['estimate', '--gas-used', '21000', '--base-fee', '1', '--l1-base-fee', '20', '--calldata', '0x0000ff']);
     assert.match(output, /calldata gas\s+: 24 gas/);
+    assert.match(output, /calldata bytes\s+: 3 bytes \(2 zero, 1 non-zero\)/);
     assert.match(output, /L2 execution fee\s+: 0\.000021 ETH/);
     assert.match(output, /L1 data fee\s+: 0\.00000290016 ETH/);
     assert.match(output, /total\s+: 0\.00002390016 ETH/);
