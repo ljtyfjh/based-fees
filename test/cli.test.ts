@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { USAGE, UsageError, parseCliArgs, runCli } from '../src/cli';
+import { USAGE, UsageError, parseCliArgs, runCli, runSuggest } from '../src/cli';
 
 describe('parseCliArgs', () => {
   it('parses a full request', () => {
@@ -54,6 +54,42 @@ describe('parseCliArgs', () => {
 
   it('rejects a flag without a value', () => {
     assert.throws(() => parseCliArgs(['--gas-used']), /requires a value/);
+  });
+});
+
+describe('gas presets in the CLI', () => {
+  it('accepts --gas-preset instead of --gas-used', () => {
+    const output = runCli(['estimate', '--gas-preset', 'ethTransfer', '--base-fee', '1', '--l1-base-fee', '20', '--calldata', '0x0000ff']);
+    assert.match(output, /L2 execution fee\s+: 0\.000021 ETH/);
+  });
+
+  it('rejects an unknown preset', () => {
+    assert.throws(() => parseCliArgs(['--gas-preset', 'nope', '--base-fee', '1', '--l1-base-fee', '20']), UsageError);
+  });
+});
+
+describe('runSuggest', () => {
+  it('suggests a max fee with the default margin', () => {
+    const output = runSuggest(['--base-fee', '1', '--priority-fee', '0.001']);
+    assert.match(output, /maxFeePerGas : 1\.121 gwei/);
+  });
+
+  it('honours --margin-bps', () => {
+    const output = runSuggest(['--base-fee', '2', '--margin-bps', '5000']);
+    assert.match(output, /maxFeePerGas : 3 gwei/);
+  });
+
+  it('emits JSON on request', () => {
+    const parsed = JSON.parse(runSuggest(['--base-fee', '1', '--json'])) as Record<string, string>;
+    assert.equal(parsed.maxFeePerGasGwei, '1.12');
+  });
+
+  it('requires --base-fee', () => {
+    assert.throws(() => runSuggest([]), /missing required option/);
+  });
+
+  it('is reachable through runCli', () => {
+    assert.match(runCli(['suggest', '--base-fee', '1']), /maxFeePerGas/);
   });
 });
 

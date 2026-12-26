@@ -1,4 +1,5 @@
-import { computeFeeBreakdown } from './fees';
+import { computeFeeBreakdown, suggestMaxFeePerGas } from './fees';
+import { gasPreset, gasPresetNames, type GasPresetName } from './gas';
 import { formatEther, formatGwei, parseGwei } from './units';
 
 export class UsageError extends Error {
@@ -12,15 +13,24 @@ export const USAGE = `based-fees — estimate Base (OP Stack) L2 transaction fee
 
 Usage:
   based-fees estimate [options]
+  based-fees suggest --base-fee <gwei> [options]
 
-Options:
-  --gas-used <n>          Gas consumed on L2 (required)
+estimate options:
+  --gas-used <n>          Gas consumed on L2 (or use --gas-preset)
+  --gas-preset <name>     Gas preset: ${gasPresetNames().join(', ')}
   --base-fee <gwei>       L2 base fee per gas (required)
   --priority-fee <gwei>   Max priority fee per gas (default: 0)
   --l1-base-fee <gwei>    L1 base fee per gas (required)
   --calldata <hex>        Transaction calldata (default: 0x)
   --overhead <n>          L1 data fee overhead (default: 188)
   --scalar <n>            L1 data fee scalar (default: 684000)
+
+suggest options:
+  --base-fee <gwei>       L2 base fee per gas (required)
+  --priority-fee <gwei>   Max priority fee per gas (default: 0)
+  --margin-bps <n>        Base fee headroom in basis points (default: 1200)
+
+common options:
   --json                  Emit JSON instead of a text report
   -h, --help              Show this help
 `;
@@ -48,6 +58,7 @@ const VALUE_FLAGS = new Set([
   '--calldata',
   '--overhead',
   '--scalar',
+  '--gas-preset',
 ]);
 
 function parseUint(raw: string, flag: string): bigint {
@@ -65,11 +76,8 @@ function parseGweiFlag(raw: string, flag: string): bigint {
   }
 }
 
-/** Parse CLI arguments into a validated estimate request. */
-export function parseCliArgs(argv: string[]): EstimateRequest {
-  const args = argv[0] === 'estimate' ? argv.slice(1) : argv;
+function collectFlags(args: string[], allowed: Set<string>): Map<string, string> {
   const values = new Map<string, string>();
-
   for (let i = 0; i < args.length; i += 1) {
     const flag = args[i];
     if (flag === undefined) break;
@@ -77,7 +85,7 @@ export function parseCliArgs(argv: string[]): EstimateRequest {
       values.set('--json', '1');
       continue;
     }
-    if (!VALUE_FLAGS.has(flag)) {
+    if (!allowed.has(flag)) {
       throw new UsageError(`unknown argument ${JSON.stringify(flag)}`);
     }
     const value = args[i + 1];
@@ -87,8 +95,26 @@ export function parseCliArgs(argv: string[]): EstimateRequest {
     values.set(flag, value);
     i += 1;
   }
+  return values;
+}
 
-  const missing = ['--gas-used', '--base-fee', '--l1-base-fee'].filter((flag) => !values.has(flag));
+function resolvePresetGas(name: string): bigint {
+  try {
+    return gasPreset(name as GasPresetName).gasUsed;
+  } catch {
+    throw new UsageError(`unknown gas preset ${JSON.stringify(name)}; known: ${gasPresetNames().join(', ')}`);
+  }
+}
+
+/** Parse CLI arguments into a validated estimate request. */
+export function parseCliArgs(argv: string[]): EstimateRequest {
+  const args = argv[0] === 'estimate' ? argv.slice(1) : argv;
+  const values = collectFlags(args, VALUE_FLAGS);
+
+  const missing = ['--base-fee', '--l1-base-fee'].filter((flag) => !values.has(flag));
+  if (!values.has('--gas-used') && !values.has('--gas-preset')) {
+    missing.push('--gas-used or --gas-preset');
+  }
   if (missing.length > 0) {
     throw new UsageError(`missing required option(s): ${missing.join(', ')}`);
   }
@@ -97,7 +123,9 @@ export function parseCliArgs(argv: string[]): EstimateRequest {
   const scalar = values.has('--scalar') ? parseUint(values.get('--scalar') as string, '--scalar') : undefined;
 
   return {
-    gasUsed: parseUint(values.get('--gas-used') as string, '--gas-used'),
+    gasUsed: values.has('--gas-used')
+      ? parseUint(values.get('--gas-used') as string, '--gas-used')
+      : resolvePresetGas(values.get('--gas-preset') as string),
     baseFeePerGas: parseGweiFlag(values.get('--base-fee') as string, '--base-fee'),
     maxPriorityFeePerGas: parseGweiFlag(values.get('--priority-fee') ?? '0', '--priority-fee'),
     l1BaseFeePerGas: parseGweiFlag(values.get('--l1-base-fee') as string, '--l1-base-fee'),
@@ -108,9 +136,46 @@ export function parseCliArgs(argv: string[]): EstimateRequest {
   };
 }
 
+const SUGGEST_FLAGS = new Set(['--base-fee', '--priority-fee', '--margin-bps']);
+
+/** Format a maxFeePerGas suggestion report. */
+export function runSuggest(argv: string[]): string {
+  const values = collectFlags(argv, SUGGEST_FLAGS);
+  if (!values.has('--base-fee')) {
+    throw new UsageError('missing required option(s): --base-fee');
+  }
+
+  const baseFeePerGas = parseGweiFlag(values.get('--base-fee') as string, '--base-fee');
+  const maxPriorityFeePerGas = parseGweiFlag(values.get('--priority-fee') ?? '0', '--priority-fee');
+  const margin = values.has('--margin-bps')
+    ? parseUint(values.get('--margin-bps') as string, '--margin-bps')
+    : undefined;
+  const suggested = suggestMaxFeePerGas({
+    baseFeePerGas,
+    maxPriorityFeePerGas,
+    ...(margin === undefined ? {} : { baseFeeMarginBps: margin }),
+  });
+
+  if (values.has('--json')) {
+    return `${JSON.stringify(
+      {
+        maxFeePerGasWei: suggested.toString(),
+        maxFeePerGasGwei: formatGwei(suggested),
+        baseFeePerGasGwei: formatGwei(baseFeePerGas),
+        maxPriorityFeePerGasGwei: formatGwei(maxPriorityFeePerGas),
+      },
+      null,
+      2,
+    )}\n`;
+  }
+
+  return `maxFeePerGas : ${formatGwei(suggested)} gwei (${suggested.toString()} wei)\n`;
+}
+
 /** Format an estimate report for the given CLI arguments. */
 export function runCli(argv: string[]): string {
   if (argv.length === 0 || argv.includes('-h') || argv.includes('--help')) return USAGE;
+  if (argv[0] === 'suggest') return runSuggest(argv.slice(1));
 
   const request = parseCliArgs(argv);
   const breakdown = computeFeeBreakdown({
