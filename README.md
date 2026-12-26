@@ -90,6 +90,11 @@ npx based-fees units gwei 1.5
 # Validate a gas limit against the expected usage
 npx based-fees estimate --gas-used 21000 --base-fee 1 --l1-base-fee 20 --gas-limit 20000
 # gas limit        : 20000 gas — gas-limit-below-usage; suggested 23100 gas
+
+# Also check the limit against a chain ceiling
+npx based-fees estimate --gas-used 21000 --base-fee 1 --l1-base-fee 20 \
+  --gas-limit 40000000 --block-gas-limit 30000000
+# gas limit        : 40000000 gas — gas-limit-above-block-limit; suggested 23100 gas
 ```
 
 `--erc20-transfer <to> --amount <n>` (or `--erc20-approve <spender> --amount <n>`)
