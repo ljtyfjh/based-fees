@@ -113,8 +113,9 @@ total            : 0.00002390016 ETH
 total (gwei)     : 23900.16 gwei
 ```
 
-Flags: `--gas-used`, `--base-fee`, `--priority-fee`, `--l1-base-fee`, `--calldata`,
-`--overhead`, `--scalar`, `--json`. Run with `--help` for the full list.
+Flags: `--gas-used`, `--gas-preset`, `--base-fee`, `--priority-fee`, `--l1-base-fee`,
+`--calldata`, `--erc20-transfer`, `--erc20-approve`, `--amount`, `--overhead`,
+`--scalar`, `--json`. Run with `--help` for the full list, `--version` for the version.
 
 Add `--json` to get machine readable output:
 
@@ -211,6 +212,23 @@ validateFeeCaps({ maxFeePerGas: 100n, maxPriorityFeePerGas: 0n, baseFeePerGas: 2
 // ['max-fee-below-base-fee']
 ```
 
+## Affordability and calldata inspection
+
+Before submitting, check the worst case cost against the balance and identify which
+function the calldata targets:
+
+```ts
+import { checkAffordability, functionSelector, maxTransactionCost } from 'based-fees';
+
+checkAffordability({ balance: 1_000_000_000_000n, gasUsed: 21_000n, maxFeePerGas: 1_000_000_000n });
+// { maxCost: 21000000000000n, affordable: false, shortfall: 20000000000000n }
+
+maxTransactionCost({ gasUsed: 21_000n, maxFeePerGas: 1_000_000_000n, value: 10n });
+// 21000000000010n
+
+functionSelector('0xa9059cbb0000'); // '0xa9059cbb'
+```
+
 ## Formulas
 
 ### L2 execution fee
@@ -242,6 +260,8 @@ Defaults: `overhead = 188`, `scalar = 684000`.
 | `effectiveGasPrice(params)` | `baseFee + priorityFee` |
 | `validateFeeCaps(params)` | Validates fee caps and clamps the payable price |
 | `compareL1BaseFees(params, fees)` | Prices one transaction across several L1 base fees |
+| `checkAffordability(params)` | Worst case cost vs. balance, with shortfall |
+| `functionSelector(calldata)` | Extracts the 4-byte selector |
 | `parseUnits(value, d)` / `formatUnits(n, d)` | Decimal math at any precision |
 | `suggestMaxFeePerGas(params)` | Suggests a `maxFeePerGas` with a base fee margin |
 | `suggestMaxFeePerGasTiers(params)` | Suggests several margins at once |
