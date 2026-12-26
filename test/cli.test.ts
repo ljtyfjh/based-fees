@@ -74,6 +74,16 @@ describe('runCli', () => {
     assert.match(output, /total\s+: 0\.00002390016 ETH/);
   });
 
+  it('emits JSON with --json', () => {
+    const output = runCli(['--gas-used', '21000', '--base-fee', '1', '--l1-base-fee', '20', '--calldata', '0x0000ff', '--json']);
+    const parsed = JSON.parse(output) as Record<string, string>;
+    assert.equal(parsed.calldataGas, '24');
+    assert.equal(parsed.l2ExecutionFeeWei, '21000000000000');
+    assert.equal(parsed.l1DataFeeWei, '2900160000000');
+    assert.equal(parsed.totalWei, '23900160000000');
+    assert.equal(parsed.totalEth, '0.00002390016');
+  });
+
   it('surfaces invalid calldata', () => {
     assert.throws(() => runCli(['--gas-used', '1', '--base-fee', '1', '--l1-base-fee', '1', '--calldata', '0xzz']), RangeError);
   });

@@ -21,6 +21,7 @@ Options:
   --calldata <hex>        Transaction calldata (default: 0x)
   --overhead <n>          L1 data fee overhead (default: 188)
   --scalar <n>            L1 data fee scalar (default: 684000)
+  --json                  Emit JSON instead of a text report
   -h, --help              Show this help
 `;
 
@@ -35,6 +36,8 @@ export interface EstimateRequest {
   calldata: string;
   overhead?: bigint;
   scalar?: bigint;
+  /** Emit machine readable JSON instead of a text report. */
+  json?: boolean;
 }
 
 const VALUE_FLAGS = new Set([
@@ -70,6 +73,10 @@ export function parseCliArgs(argv: string[]): EstimateRequest {
   for (let i = 0; i < args.length; i += 1) {
     const flag = args[i];
     if (flag === undefined) break;
+    if (flag === '--json') {
+      values.set('--json', '1');
+      continue;
+    }
     if (!VALUE_FLAGS.has(flag)) {
       throw new UsageError(`unknown argument ${JSON.stringify(flag)}`);
     }
@@ -97,6 +104,7 @@ export function parseCliArgs(argv: string[]): EstimateRequest {
     calldata: values.get('--calldata') ?? '0x',
     ...(overhead === undefined ? {} : { overhead }),
     ...(scalar === undefined ? {} : { scalar }),
+    ...(values.has('--json') ? { json: true } : {}),
   };
 }
 
@@ -114,6 +122,20 @@ export function runCli(argv: string[]): string {
     ...(request.overhead === undefined ? {} : { overhead: request.overhead }),
     ...(request.scalar === undefined ? {} : { scalar: request.scalar }),
   });
+
+  if (request.json) {
+    return `${JSON.stringify(
+      {
+        calldataGas: breakdown.calldataGas.toString(),
+        l2ExecutionFeeWei: breakdown.l2ExecutionFee.toString(),
+        l1DataFeeWei: breakdown.l1DataFee.toString(),
+        totalWei: breakdown.total.toString(),
+        totalEth: formatEther(breakdown.total),
+      },
+      null,
+      2,
+    )}\n`;
+  }
 
   const rows: Array<[string, string]> = [
     ['calldata gas', `${breakdown.calldataGas.toString()} gas`],
