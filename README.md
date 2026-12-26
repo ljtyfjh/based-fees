@@ -74,14 +74,51 @@ total (gwei)     : 23900.16 gwei
 ```
 
 Flags: `--gas-used`, `--base-fee`, `--priority-fee`, `--l1-base-fee`, `--calldata`,
-`--overhead`, `--scalar`. Run with `--help` for the full list.
+`--overhead`, `--scalar`, `--json`. Run with `--help` for the full list.
+
+Add `--json` to get machine readable output:
+
+```bash
+npx based-fees estimate --gas-used 21000 --base-fee 1 --l1-base-fee 20 --json
+```
+
+```json
+{
+  "calldataGas": "0",
+  "l2ExecutionFeeWei": "21000000000000",
+  "l1DataFeeWei": "2571840000000",
+  "totalWei": "23571840000000",
+  "totalEth": "0.00002357184"
+}
+```
+
+## Gas presets
+
+Planning numbers for common transactions, so callers do not have to hardcode them:
+
+```ts
+import { gasPreset, gasPresetNames } from 'based-fees';
+
+gasPreset('ethTransfer').gasUsed;   // 21000n
+gasPreset('erc20Transfer').gasUsed; // 51000n
+gasPresetNames();                   // ['ethTransfer', 'erc20Transfer', ...]
+```
+
+Presets cover `ethTransfer`, `erc20Transfer`, `erc20Approve`, `swap` and `nftMint`.
+They are estimates — real usage depends on storage state and calldata size.
 
 ## Fee cap validation
 
 Before broadcasting, check that the sender's EIP-1559 caps can actually be paid:
 
 ```ts
-import { validateFeeCaps } from 'based-fees';
+import { suggestMaxFeePerGas, validateFeeCaps } from 'based-fees';
+
+// Suggest a cap that survives a base fee spike (default margin: 12%)
+const maxFeePerGas = suggestMaxFeePerGas({
+  baseFeePerGas: 1_000_000_000n,
+  maxPriorityFeePerGas: 1_000_000n,
+}); // 1_121_000_000n
 
 const validation = validateFeeCaps({
   maxFeePerGas: 120n,
@@ -127,6 +164,8 @@ Defaults: `overhead = 188`, `scalar = 684000`.
 | `computeL1DataFee(params)` | OP Stack L1 data fee |
 | `effectiveGasPrice(params)` | `baseFee + priorityFee` |
 | `validateFeeCaps(params)` | Validates fee caps and clamps the payable price |
+| `suggestMaxFeePerGas(params)` | Suggests a `maxFeePerGas` with a base fee margin |
+| `gasPreset(name)` | Gas usage estimate for a common transaction |
 | `splitByBps(amount, bps)` | Basis-point split that never loses a wei |
 | `calldataGas(data)` | EIP-2028 calldata gas |
 | `calldataGasBreakdown(data)` | Zero/non-zero byte counts plus gas |
