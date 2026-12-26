@@ -91,6 +91,20 @@ describe('runSuggest', () => {
   it('is reachable through runCli', () => {
     assert.match(runCli(['suggest', '--base-fee', '1']), /maxFeePerGas/);
   });
+
+  it('prints margin tiers with --tiers', () => {
+    const output = runSuggest(['--base-fee', '1', '--tiers']);
+    assert.match(output, /6\.00%\s+1\.06 gwei/);
+    assert.match(output, /12\.00%\s+1\.12 gwei/);
+    assert.match(output, /24\.00%\s+1\.24 gwei/);
+  });
+
+  it('emits JSON tiers', () => {
+    const parsed = JSON.parse(runSuggest(['--base-fee', '1', '--tiers', '--json'])) as Array<Record<string, string>>;
+    assert.equal(parsed.length, 3);
+    assert.equal(parsed[1]?.marginPercent, '12.00%');
+    assert.equal(parsed[1]?.maxFeePerGasGwei, '1.12');
+  });
 });
 
 describe('runCli', () => {
@@ -121,6 +135,6 @@ describe('runCli', () => {
   });
 
   it('surfaces invalid calldata', () => {
-    assert.throws(() => runCli(['--gas-used', '1', '--base-fee', '1', '--l1-base-fee', '1', '--calldata', '0xzz']), RangeError);
+    assert.throws(() => runCli(['--gas-used', '1', '--base-fee', '1', '--l1-base-fee', '1', '--calldata', '0xzz']), UsageError);
   });
 });

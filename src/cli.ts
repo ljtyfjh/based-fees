@@ -1,4 +1,5 @@
-import { computeFeeBreakdown, suggestMaxFeePerGas } from './fees';
+import { isHex, normalizeHex } from './calldata';
+import { computeFeeBreakdown, suggestMaxFeePerGas, suggestMaxFeePerGasTiers } from './fees';
 import { gasPreset, gasPresetNames, type GasPresetName } from './gas';
 import { formatEther, formatGwei, parseGwei } from './units';
 
@@ -29,6 +30,7 @@ suggest options:
   --base-fee <gwei>       L2 base fee per gas (required)
   --priority-fee <gwei>   Max priority fee per gas (default: 0)
   --margin-bps <n>        Base fee headroom in basis points (default: 1200)
+  --tiers                 Print a 6% / 12% / 24% margin table
 
 common options:
   --json                  Emit JSON instead of a text report
@@ -76,13 +78,15 @@ function parseGweiFlag(raw: string, flag: string): bigint {
   }
 }
 
-function collectFlags(args: string[], allowed: Set<string>): Map<string, string> {
+const COMMON_BOOLEAN_FLAGS = new Set(['--json']);
+
+function collectFlags(args: string[], allowed: Set<string>, booleans: Set<string>): Map<string, string> {
   const values = new Map<string, string>();
   for (let i = 0; i < args.length; i += 1) {
     const flag = args[i];
     if (flag === undefined) break;
-    if (flag === '--json') {
-      values.set('--json', '1');
+    if (booleans.has(flag)) {
+      values.set(flag, '1');
       continue;
     }
     if (!allowed.has(flag)) {
@@ -109,7 +113,7 @@ function resolvePresetGas(name: string): bigint {
 /** Parse CLI arguments into a validated estimate request. */
 export function parseCliArgs(argv: string[]): EstimateRequest {
   const args = argv[0] === 'estimate' ? argv.slice(1) : argv;
-  const values = collectFlags(args, VALUE_FLAGS);
+  const values = collectFlags(args, VALUE_FLAGS, COMMON_BOOLEAN_FLAGS);
 
   const missing = ['--base-fee', '--l1-base-fee'].filter((flag) => !values.has(flag));
   if (!values.has('--gas-used') && !values.has('--gas-preset')) {
@@ -117,6 +121,11 @@ export function parseCliArgs(argv: string[]): EstimateRequest {
   }
   if (missing.length > 0) {
     throw new UsageError(`missing required option(s): ${missing.join(', ')}`);
+  }
+
+  const calldataRaw = values.get('--calldata') ?? '0x';
+  if (!isHex(calldataRaw)) {
+    throw new UsageError(`invalid calldata ${JSON.stringify(calldataRaw)}: expected an even-length hex string`);
   }
 
   const overhead = values.has('--overhead') ? parseUint(values.get('--overhead') as string, '--overhead') : undefined;
@@ -129,7 +138,7 @@ export function parseCliArgs(argv: string[]): EstimateRequest {
     baseFeePerGas: parseGweiFlag(values.get('--base-fee') as string, '--base-fee'),
     maxPriorityFeePerGas: parseGweiFlag(values.get('--priority-fee') ?? '0', '--priority-fee'),
     l1BaseFeePerGas: parseGweiFlag(values.get('--l1-base-fee') as string, '--l1-base-fee'),
-    calldata: values.get('--calldata') ?? '0x',
+    calldata: normalizeHex(calldataRaw),
     ...(overhead === undefined ? {} : { overhead }),
     ...(scalar === undefined ? {} : { scalar }),
     ...(values.has('--json') ? { json: true } : {}),
@@ -137,10 +146,18 @@ export function parseCliArgs(argv: string[]): EstimateRequest {
 }
 
 const SUGGEST_FLAGS = new Set(['--base-fee', '--priority-fee', '--margin-bps']);
+const SUGGEST_BOOLEAN_FLAGS = new Set(['--json', '--tiers']);
+
+/** Format a basis point value as a percentage with two decimals. */
+function formatBps(bps: bigint): string {
+  const whole = bps / 100n;
+  const fraction = (bps % 100n).toString().padStart(2, '0');
+  return `${whole}.${fraction}%`;
+}
 
 /** Format a maxFeePerGas suggestion report. */
 export function runSuggest(argv: string[]): string {
-  const values = collectFlags(argv, SUGGEST_FLAGS);
+  const values = collectFlags(argv, SUGGEST_FLAGS, SUGGEST_BOOLEAN_FLAGS);
   if (!values.has('--base-fee')) {
     throw new UsageError('missing required option(s): --base-fee');
   }
@@ -150,6 +167,32 @@ export function runSuggest(argv: string[]): string {
   const margin = values.has('--margin-bps')
     ? parseUint(values.get('--margin-bps') as string, '--margin-bps')
     : undefined;
+
+  if (values.has('--tiers')) {
+    const tiers = suggestMaxFeePerGasTiers({
+      baseFeePerGas,
+      maxPriorityFeePerGas,
+      ...(margin === undefined ? {} : { marginsBps: [margin] }),
+    });
+    if (values.has('--json')) {
+      return `${JSON.stringify(
+        tiers.map((tier) => ({
+          marginBps: tier.marginBps.toString(),
+          marginPercent: formatBps(tier.marginBps),
+          maxFeePerGasWei: tier.maxFeePerGas.toString(),
+          maxFeePerGasGwei: formatGwei(tier.maxFeePerGas),
+        })),
+        null,
+        2,
+      )}\n`;
+    }
+    const lines = tiers.map(
+      (tier) =>
+        `${formatBps(tier.marginBps).padEnd(7)} ${formatGwei(tier.maxFeePerGas)} gwei (${tier.maxFeePerGas.toString()} wei)`,
+    );
+    return `margin  maxFeePerGas\n${lines.join('\n')}\n`;
+  }
+
   const suggested = suggestMaxFeePerGas({
     baseFeePerGas,
     maxPriorityFeePerGas,
