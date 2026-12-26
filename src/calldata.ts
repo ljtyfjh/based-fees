@@ -72,3 +72,32 @@ export function functionSelector(data: string): string {
   }
   return normalized.slice(0, 10);
 }
+
+export interface CalldataStats {
+  /** Total number of bytes. */
+  bytes: number;
+  zeroBytes: number;
+  nonZeroBytes: number;
+  /** Calldata gas for these bytes. */
+  gas: bigint;
+}
+
+/** Byte level statistics for calldata, useful when debugging a surprising fee. */
+export function calldataStats(data: Uint8Array | string): CalldataStats {
+  const bytes = toBytes(data);
+  let zeroBytes = 0;
+  for (const byte of bytes) if (byte === 0) zeroBytes += 1;
+  const nonZeroBytes = bytes.length - zeroBytes;
+  return {
+    bytes: bytes.length,
+    zeroBytes,
+    nonZeroBytes,
+    gas: BigInt(zeroBytes) * ZERO_BYTE_GAS + BigInt(nonZeroBytes) * NON_ZERO_BYTE_GAS,
+  };
+}
+
+/** Concatenate hex fragments into a single normalized 0x-prefixed string. */
+export function joinHex(...parts: string[]): string {
+  const normalized = parts.map((part) => normalizeHex(part).slice(2));
+  return `0x${normalized.join('')}`;
+}

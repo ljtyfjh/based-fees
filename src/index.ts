@@ -3,9 +3,12 @@ export {
   NON_ZERO_BYTE_GAS,
   calldataGas,
   calldataGasBreakdown,
+  calldataStats,
   functionSelector,
   isHex,
+  joinHex,
   normalizeHex,
+  type CalldataStats,
   toBytes,
   type CalldataGasBreakdown,
 } from './calldata';
