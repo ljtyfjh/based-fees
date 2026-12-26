@@ -8,6 +8,14 @@ export {
 } from './calldata';
 
 export {
+  GAS_PRESETS,
+  gasPreset,
+  gasPresetNames,
+  type GasPreset,
+  type GasPresetName,
+} from './gas';
+
+export {
   DEFAULT_L1_FEE_OVERHEAD,
   DEFAULT_L1_FEE_SCALAR,
   L1_FEE_SCALAR_DECIMALS,
@@ -16,6 +24,9 @@ export {
   computeL2ExecutionFee,
   effectiveGasPrice,
   validateFeeCaps,
+  suggestMaxFeePerGas,
+  DEFAULT_BASE_FEE_MARGIN_BPS,
+  type FeeSuggestionParams,
   type FeeBreakdown,
   type FeeBreakdownParams,
   type FeeCapIssue,

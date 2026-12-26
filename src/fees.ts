@@ -1,4 +1,5 @@
 import { calldataGasBreakdown } from './calldata';
+import { BPS_DENOMINATOR } from './units';
 
 /** Default L1 data fee overhead used by OP Stack chains (pre-Ecotone). */
 export const DEFAULT_L1_FEE_OVERHEAD = 188n;
@@ -133,4 +134,31 @@ export function validateFeeCaps(params: FeeCapParams): FeeCapValidation {
   const clampedGasPrice = effectiveGasPrice > params.maxFeePerGas ? params.maxFeePerGas : effectiveGasPrice;
 
   return { ok: issues.length === 0, issues, effectiveGasPrice, clampedGasPrice };
+}
+
+/** Default safety margin added on top of the base fee when suggesting a max fee (12%). */
+export const DEFAULT_BASE_FEE_MARGIN_BPS = 1200n;
+
+export interface FeeSuggestionParams {
+  /** Base fee of the L2 block the transaction targets, in wei. */
+  baseFeePerGas: bigint;
+  /** Tip the sender is willing to pay, in wei. */
+  maxPriorityFeePerGas: bigint;
+  /** Extra headroom over the base fee, in basis points (0-10000). */
+  baseFeeMarginBps?: bigint;
+}
+
+/**
+ * Suggest a `maxFeePerGas` value that keeps the transaction includable if the
+ * base fee rises: `baseFee * (1 + margin) + priorityFee`, rounded down.
+ */
+export function suggestMaxFeePerGas(params: FeeSuggestionParams): bigint {
+  assertNonNegative(params.baseFeePerGas, 'baseFeePerGas');
+  assertNonNegative(params.maxPriorityFeePerGas, 'maxPriorityFeePerGas');
+  const margin = params.baseFeeMarginBps ?? DEFAULT_BASE_FEE_MARGIN_BPS;
+  if (margin < 0n || margin > BPS_DENOMINATOR) {
+    throw new RangeError('baseFeeMarginBps must be between 0 and 10000');
+  }
+  const paddedBaseFee = (params.baseFeePerGas * (BPS_DENOMINATOR + margin)) / BPS_DENOMINATOR;
+  return paddedBaseFee + params.maxPriorityFeePerGas;
 }
