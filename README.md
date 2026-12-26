@@ -66,7 +66,17 @@ npx based-fees estimate \
 # Suggest a maxFeePerGas with 12% base fee headroom
 npx based-fees suggest --base-fee 1 --priority-fee 0.001
 # maxFeePerGas : 1.121 gwei (1121000000 wei)
+
+# Compare 6% / 12% / 24% headroom tiers
+npx based-fees suggest --base-fee 1 --tiers
+# margin  maxFeePerGas
+# 6.00%   1.06 gwei (1060000000 wei)
+# 12.00%  1.12 gwei (1120000000 wei)
+# 24.00%  1.24 gwei (1240000000 wei)
 ```
+
+`--calldata` accepts hex with or without the `0x` prefix and validates it before
+computing, so a typo fails fast with a usage error instead of a fee number.
 
 `--gas-preset` accepts `ethTransfer`, `erc20Transfer`, `erc20Approve`, `swap` and
 `nftMint`; use `--gas-used <n>` for an exact number instead.
@@ -125,6 +135,18 @@ encodeUint256(1n); // 0x...0001 as a 32-byte word
 Available: `erc20Transfer`, `erc20TransferFrom`, `erc20Approve`, `erc20BalanceOf`,
 `erc20Allowance`, plus the raw `encodeUint256` / `encodeAddress` helpers and the
 `ERC20_SELECTORS` table.
+
+Guard against the classic infinite-approval footgun:
+
+```ts
+import { isUnlimitedApproval, MAX_UINT256 } from 'based-fees';
+
+isUnlimitedApproval(MAX_UINT256);  // true
+isUnlimitedApproval(1_000n);       // false
+```
+
+Anything at or above `2^255` counts as unlimited, matching what wallets and block
+explorers flag.
 
 ## Certificate of scope
 
@@ -205,6 +227,9 @@ Defaults: `overhead = 188`, `scalar = 684000`.
 | `effectiveGasPrice(params)` | `baseFee + priorityFee` |
 | `validateFeeCaps(params)` | Validates fee caps and clamps the payable price |
 | `suggestMaxFeePerGas(params)` | Suggests a `maxFeePerGas` with a base fee margin |
+| `suggestMaxFeePerGasTiers(params)` | Suggests several margins at once |
+| `isUnlimitedApproval(amount)` | Flags `2^255`+ ERC-20 allowances |
+| `normalizeHex(value)` / `isHex(value)` | Validate and normalize hex input |
 | `gasPreset(name)` | Gas usage estimate for a common transaction |
 | `erc20Transfer` / `erc20Approve` / … | ERC-20 calldata encoders |
 | `encodeUint256` / `encodeAddress` | Raw ABI word encoders |
