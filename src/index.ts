@@ -8,6 +8,17 @@ export {
 } from './calldata';
 
 export {
+  ERC20_SELECTORS,
+  encodeAddress,
+  encodeUint256,
+  erc20Allowance,
+  erc20Approve,
+  erc20BalanceOf,
+  erc20Transfer,
+  erc20TransferFrom,
+} from './abi';
+
+export {
   GAS_PRESETS,
   gasPreset,
   gasPresetNames,
