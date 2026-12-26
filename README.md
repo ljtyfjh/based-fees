@@ -57,6 +57,21 @@ computeL1DataFee({ calldataGas: 1_000n, l1BaseFee: parseGwei('20') }); // 16_251
 ## CLI
 
 ```bash
+# Estimate a transaction fee
+npx based-fees estimate \
+  --gas-preset ethTransfer \
+  --base-fee 1 \
+  --l1-base-fee 20
+
+# Suggest a maxFeePerGas with 12% base fee headroom
+npx based-fees suggest --base-fee 1 --priority-fee 0.001
+# maxFeePerGas : 1.121 gwei (1121000000 wei)
+```
+
+`--gas-preset` accepts `ethTransfer`, `erc20Transfer`, `erc20Approve`, `swap` and
+`nftMint`; use `--gas-used <n>` for an exact number instead.
+
+```bash
 npx based-fees estimate \
   --gas-used 21000 \
   --base-fee 1 \
@@ -91,6 +106,31 @@ npx based-fees estimate --gas-used 21000 --base-fee 1 --l1-base-fee 20 --json
   "totalEth": "0.00002357184"
 }
 ```
+
+## ERC-20 calldata
+
+Dependency-free encoders for the ERC-20 methods you usually need, so you can
+estimate fees for a real call instead of an empty data field:
+
+```ts
+import { erc20Transfer, erc20Approve, encodeUint256 } from 'based-fees';
+
+erc20Transfer('0x1111111111111111111111111111111111111111', 1_000n);
+// 0xa9059cbb + padded address + padded amount
+
+erc20Approve('0x2222222222222222222222222222222222222222', 0n);
+encodeUint256(1n); // 0x...0001 as a 32-byte word
+```
+
+Available: `erc20Transfer`, `erc20TransferFrom`, `erc20Approve`, `erc20BalanceOf`,
+`erc20Allowance`, plus the raw `encodeUint256` / `encodeAddress` helpers and the
+`ERC20_SELECTORS` table.
+
+## Certificate of scope
+
+Only the pre-Ecotone L1 data fee formula and these five ERC-20 encoders are
+implemented. Anything else (blob-based fees, arbitrary ABI encoding) is out of
+scope on purpose.
 
 ## Gas presets
 
@@ -166,6 +206,8 @@ Defaults: `overhead = 188`, `scalar = 684000`.
 | `validateFeeCaps(params)` | Validates fee caps and clamps the payable price |
 | `suggestMaxFeePerGas(params)` | Suggests a `maxFeePerGas` with a base fee margin |
 | `gasPreset(name)` | Gas usage estimate for a common transaction |
+| `erc20Transfer` / `erc20Approve` / … | ERC-20 calldata encoders |
+| `encodeUint256` / `encodeAddress` | Raw ABI word encoders |
 | `splitByBps(amount, bps)` | Basis-point split that never loses a wei |
 | `calldataGas(data)` | EIP-2028 calldata gas |
 | `calldataGasBreakdown(data)` | Zero/non-zero byte counts plus gas |
