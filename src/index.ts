@@ -82,6 +82,8 @@ export {
 export {
   decodeErc20Transfer,
   decodeErc20Approve,
+  decodeErc20Call,
+  type DecodedErc20Call,
   type DecodedErc20Approval,
   type DecodedErc20Transfer,
 } from './abi-decode';
