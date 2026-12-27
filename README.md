@@ -227,6 +227,32 @@ validateFeeCaps({ maxFeePerGas: 100n, maxPriorityFeePerGas: 0n, baseFeePerGas: 2
 // ['max-fee-below-base-fee']
 ```
 
+## Network presets, JSON input and spreadsheet output
+
+Use canonical Base network metadata, or validate your own OP Stack chain definition:
+
+```ts
+import { BASE_MAINNET, defineChainPreset, resolveChainPreset } from 'based-fees';
+
+resolveChainPreset('base').chainId;   // 8453
+resolveChainPreset(84532).shortName;  // 'base-sepolia'
+defineChainPreset({ ...BASE_MAINNET, chainId: 10, shortName: 'op' });
+```
+
+The CLI accepts a validated JSON configuration from a file or stdin. Bigint values
+are decimal strings in JSON, so precision is never lost:
+
+```bash
+npx based-fees estimate --config ./estimate.json
+cat estimate.json | npx based-fees estimate --config - --json
+npx based-fees estimate --gas-used 21000 --base-fee 1 --l1-base-fee 20 --json --compact
+npx based-fees compare --gas-used 21000 --base-fee 1 --l1-base-fees 0,10,20 --csv
+npx based-fees suggest --base-fee 1 --tiers --csv
+```
+
+Pass `--eth-price 3000` to include a fiat quote, or `--fiat-code EUR` with it to
+change the display code. Usage errors exit with code 2; runtime errors exit with 1.
+
 ## Examples
 
 Runnable scripts live in `examples/`:
@@ -296,6 +322,11 @@ Defaults: `overhead = 188`, `scalar = 684000`.
 | `functionSelector(calldata)` | Extracts the 4-byte selector |
 | `calldataStats(data)` | Byte counts and calldata gas |
 | `joinHex(...parts)` | Concatenates hex fragments |
+| `resolveChainPreset(idOrName)` | Resolves Base mainnet and Sepolia metadata |
+| `parseEstimateConfig(json)` | Parses validated estimate JSON |
+| `createFeeReport(params)` | Builds a JSON-safe report with explicit units |
+| `quoteNativeTokenInFiat(params)` | Converts wei to fiat with integer math |
+| `fiatBudgetToWei(params)` | Rounds a fiat budget up to whole wei |
 | `parseUnits(value, d)` / `formatUnits(n, d)` | Decimal math at any precision |
 | `suggestMaxFeePerGas(params)` | Suggests a `maxFeePerGas` with a base fee margin |
 | `suggestMaxFeePerGasTiers(params)` | Suggests several margins at once |
