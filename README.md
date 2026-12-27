@@ -274,6 +274,38 @@ npx based-fees suggest --base-fee 1 --tiers --csv
 Pass `--eth-price 3000` to include a fiat quote, or `--fiat-code EUR` with it to
 change the display code. Usage errors exit with code 2; runtime errors exit with 1.
 
+## Transaction plans and budget allocation
+
+Build a gas limit, fee cap, current estimate and recommended reserve in one call:
+
+```ts
+import { allocateBudget, createTransactionPlan, rankTransactionPlans } from 'based-fees';
+
+const plan = createTransactionPlan({
+  gasUsed: 21_000n,
+  baseFeePerGas: 1_000_000_000n,
+  maxPriorityFeePerGas: 0n,
+  l1BaseFee: 20_000_000_000n,
+  calldata: '0x',
+  balance: 100_000_000_000_000n,
+});
+
+plan.gasLimit;            // 23100n (10% headroom)
+plan.maxFeePerGas;        // 1120000000n (12% headroom)
+plan.recommendedReserve;  // includes the current L1 data fee
+plan.affordable;          // true
+
+rankTransactionPlans([plan]);
+allocateBudget({ budget: 100n, weights: [1n, 1n, 1n] }); // [34n, 33n, 33n]
+```
+
+The CLI exposes the same planning flow, with optional balance and transferred value:
+
+```bash
+npx based-fees plan --gas-used 21000 --base-fee 1 --l1-base-fee 20 --balance 100000000000000
+npx based-fees plan --gas-used 21000 --base-fee 1 --l1-base-fee 20 --json
+```
+
 ## Examples
 
 Runnable scripts live in `examples/`:
