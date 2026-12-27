@@ -80,6 +80,11 @@ export {
 } from './fees';
 
 export {
+  summarizeErc20Batch,
+  type Erc20BatchSummary,
+} from './batch';
+
+export {
   parseDecimalRatio,
   fiatBudgetToWei,
   quoteNativeTokenInFiat,
