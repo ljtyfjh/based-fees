@@ -80,6 +80,10 @@ export {
 } from './fees';
 
 export {
+  parseEstimateConfig,
+} from './config';
+
+export {
   parseJsonRecord,
   stringifyWithBigints,
 } from './json';
