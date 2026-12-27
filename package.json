@@ -1,6 +1,6 @@
 {
   "name": "based-fees",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Fee math helpers for Base (OP Stack) L2 transactions: L2 execution fee + L1 data fee, zero runtime dependencies.",
   "license": "MIT",
   "repository": {

@@ -6,13 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-27
+
 ### Added
 
-- `calldataStats` and `joinHex` helpers.
+- Receipt fee reconciliation, affordable gas budgets and transaction planning.
+- Base mainnet and Sepolia presets, custom chain validation and gas presets.
+- Fiat quotes and budgets using integer-only arithmetic.
+- ERC-20 batch summaries, calldata inspection and approval risk assessments.
+- Conserving budget allocation and transaction plan ranking helpers.
+- JSON configuration, JSON-safe reports, compact JSON and CSV CLI output.
+- `inspect`, `plan` and `approve-check` CLI commands with documented exit codes.
+- `calldataStats`, `joinHex` and `erc20BatchTransfer` helpers.
 - `examples/estimate.mjs` runnable example.
-- `units --json` output.
-- `erc20BatchTransfer` for encoding several transfers at once.
-- MIT `LICENSE`, `.editorconfig` and a `typecheck` script wired into CI.
+- Executable, publication manifest and approval safety invariant tests.
+- Automated prepack builds and CI package smoke checks.
 
 ## [0.1.0]
 
