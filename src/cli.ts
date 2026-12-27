@@ -5,6 +5,8 @@ import { compareL1BaseFees, computeFeeBreakdown, suggestMaxFeePerGas, suggestMax
 import { quoteNativeTokenInFiat } from './fiat';
 import { createFeeReport, feeTiersToCsv, formatFeeReport, l1ComparisonToCsv, serializeFeeReport } from './report';
 import { formatCalldataInspection, inspectErc20Calldata, serializeCalldataInspection } from './inspect';
+import { stringifyWithBigints } from './json';
+import { createTransactionPlan } from './plan';
 import { gasPreset, gasPresetNames, suggestedGasLimit, validateGasLimit, type GasPresetName } from './gas';
 import { formatEther, formatGwei, parseGwei, parseUnits } from './units';
 
@@ -23,6 +25,7 @@ Usage:
   based-fees compare --base-fee <gwei> --l1-base-fees <list> [options]
   based-fees units <wei|gwei|ether> <value>
   based-fees inspect <calldata> [--json]
+  based-fees plan --base-fee <gwei> --l1-base-fee <gwei> [options]
 
 estimate options:
   --gas-used <n>          Gas consumed on L2 (or use --gas-preset)
@@ -39,6 +42,10 @@ estimate options:
   --block-gas-limit <n>   Chain ceiling for the gas limit check
   --eth-price <value>     Fiat price of one ETH for a total cost quote
   --fiat-code <code>      Three-letter fiat code (default: USD)
+  --balance <wei>         Balance checked by the plan command
+  --value <wei>           Native value included in the plan reserve
+  --gas-margin-bps <n>    Gas headroom for plan (default: 1000)
+  --base-fee-margin-bps <n> Base fee headroom for plan (default: 1200)
   --overhead <n>          L1 data fee overhead (default: 188)
   --scalar <n>            L1 data fee scalar (default: 684000)
 
@@ -100,6 +107,10 @@ const VALUE_FLAGS = new Set([
   '--block-gas-limit',
   '--eth-price',
   '--fiat-code',
+  '--balance',
+  '--value',
+  '--gas-margin-bps',
+  '--base-fee-margin-bps',
 ]);
 
 function parseUint(raw: string, flag: string): bigint {
@@ -366,6 +377,42 @@ export function runUnits(argv: string[]): string {
   return `wei   : ${wei.toString()}\ngwei  : ${formatGwei(wei)}\nether : ${formatEther(wei)}\n`;
 }
 
+/** Build a gas, fee cap and reserve plan. */
+export function runPlan(argv: string[]): string {
+  const values = collectFlags(argv, VALUE_FLAGS, COMMON_BOOLEAN_FLAGS);
+  const request = parseCliArgs(argv);
+  const optionalBigint = (flag: string): bigint | undefined =>
+    values.has(flag) ? parseUint(values.get(flag) as string, flag) : undefined;
+  const balance = optionalBigint('--balance');
+  const value = optionalBigint('--value');
+  const gasMarginBps = optionalBigint('--gas-margin-bps');
+  const baseFeeMarginBps = optionalBigint('--base-fee-margin-bps');
+  const plan = createTransactionPlan({
+    gasUsed: request.gasUsed,
+    baseFeePerGas: request.baseFeePerGas,
+    maxPriorityFeePerGas: request.maxPriorityFeePerGas,
+    l1BaseFee: request.l1BaseFeePerGas,
+    calldata: request.calldata,
+    ...(request.overhead === undefined ? {} : { overhead: request.overhead }),
+    ...(request.scalar === undefined ? {} : { scalar: request.scalar }),
+    ...(balance === undefined ? {} : { balance }),
+    ...(value === undefined ? {} : { value }),
+    ...(gasMarginBps === undefined ? {} : { gasMarginBps }),
+    ...(baseFeeMarginBps === undefined ? {} : { baseFeeMarginBps }),
+  });
+  if (values.has('--json')) return `${stringifyWithBigints(plan)}\n`;
+  const rows: Array<[string, string]> = [
+    ['gas limit', `${plan.gasLimit} gas`],
+    ['max fee per gas', `${formatGwei(plan.maxFeePerGas)} gwei`],
+    ['estimated total', `${formatEther(plan.estimatedTotal)} ETH`],
+    ['recommended reserve', `${formatEther(plan.recommendedReserve)} ETH`],
+    ...(plan.affordable === undefined ? [] : [['affordable', String(plan.affordable)] as [string, string]]),
+    ...(plan.shortfall === undefined ? [] : [['shortfall', `${formatEther(plan.shortfall)} ETH`] as [string, string]]),
+  ];
+  const width = Math.max(...rows.map(([label]) => label.length));
+  return `${rows.map(([label, value]) => `${label.padEnd(width)} : ${value}`).join('\n')}\n`;
+}
+
 /** Decode and summarize ERC-20 calldata. */
 export function runInspect(argv: string[]): string {
   const values = argv.filter((arg) => arg !== '--json' && arg !== '--compact');
@@ -410,6 +457,7 @@ function runCliInternal(argv: string[], options: CliOptions): string {
   if (argv[0] === 'compare') return runCompare(argv.slice(1));
   if (argv[0] === 'units') return runUnits(argv.slice(1));
   if (argv[0] === 'inspect') return runInspect(argv.slice(1));
+  if (argv[0] === 'plan') return runPlan(argv.slice(1));
 
   const configIndex = argv.indexOf('--config');
   if (configIndex >= 0) {
