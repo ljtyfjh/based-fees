@@ -1,4 +1,4 @@
-import { formatUnits, parseUnits } from './units';
+import { parseUnits } from './units';
 
 export interface DecimalRatio {
   numerator: bigint;
@@ -53,5 +53,8 @@ export function quoteNativeTokenInFiat(params: FiatQuoteParams): FiatQuote {
   const numerator = params.amountWei * price.numerator * scale;
   const denominator = 10n ** 18n * price.denominator;
   const minorUnits = divideRounded(numerator, denominator, rounding);
-  return { minorUnits, formatted: formatUnits(minorUnits, fractionDigits), fractionDigits };
+  const scaleValue = minorUnits / scale;
+  const fraction = (minorUnits % scale).toString().padStart(fractionDigits, '0');
+  const formatted = fractionDigits === 0 ? scaleValue.toString() : `${scaleValue.toString()}.${fraction}`;
+  return { minorUnits, formatted, fractionDigits };
 }
