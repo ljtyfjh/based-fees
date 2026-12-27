@@ -84,6 +84,7 @@ export {
   BASE_SEPOLIA,
   CHAIN_PRESETS,
   chainPresetNames,
+  defineChainPreset,
   resolveChainPreset,
   type ChainPreset,
   type NativeCurrency,

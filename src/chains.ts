@@ -56,3 +56,38 @@ export function resolveChainPreset(identifier: ChainPreset | number | string): C
 export function chainPresetNames(): string[] {
   return CHAIN_PRESETS.map((chain) => chain.shortName);
 }
+
+function assertHttpsUrl(value: string, label: string): void {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new RangeError(`${label} must be a valid URL`);
+  }
+  if (url.protocol !== 'https:') throw new RangeError(`${label} must use HTTPS`);
+}
+
+/** Validate and freeze a custom chain definition for use with the resolver. */
+export function defineChainPreset(preset: ChainPreset): ChainPreset {
+  if (!Number.isSafeInteger(preset.chainId) || preset.chainId <= 0) {
+    throw new RangeError('chainId must be a positive safe integer');
+  }
+  for (const [label, value] of [['name', preset.name], ['shortName', preset.shortName]] as const) {
+    if (value.trim() === '') throw new RangeError(`${label} cannot be empty`);
+  }
+  if (preset.nativeCurrency.name.trim() === '' || preset.nativeCurrency.symbol.trim() === '') {
+    throw new RangeError('native currency name and symbol cannot be empty');
+  }
+  const decimals = preset.nativeCurrency.decimals;
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 76) {
+    throw new RangeError('native currency decimals must be an integer between 0 and 76');
+  }
+  assertHttpsUrl(preset.rpcUrl, 'rpcUrl');
+  assertHttpsUrl(preset.blockExplorerUrl, 'blockExplorerUrl');
+  return Object.freeze({
+    ...preset,
+    name: preset.name.trim(),
+    shortName: preset.shortName.trim(),
+    nativeCurrency: Object.freeze({ ...preset.nativeCurrency }),
+  });
+}
