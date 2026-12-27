@@ -80,6 +80,11 @@ export {
 } from './fees';
 
 export {
+  compareL2BaseFees,
+  type L2ComparisonRow,
+} from './compare-l2';
+
+export {
   maxAffordableGas,
   type AffordableGasParams,
 } from './budget';
