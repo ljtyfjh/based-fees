@@ -80,6 +80,12 @@ export {
 } from './fees';
 
 export {
+  createTransactionPlan,
+  type TransactionPlan,
+  type TransactionPlanParams,
+} from './plan';
+
+export {
   formatCalldataInspection,
   inspectErc20Calldata,
   serializeCalldataInspection,
