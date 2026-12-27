@@ -17,7 +17,7 @@ describe('budget allocation invariants', () => {
     for (let sample = 0; sample < 200; sample += 1) {
       const length = Number((random() % 8n) + 1n);
       const weights: bigint[] = Array.from({ length }, () => random() % 100n);
-      if (weights.every((weight) => weight === 0n)) weights[0] = 1n;
+      if (!weights.some((weight) => weight > 0n)) weights[0] = 1n;
       const budget = random() % 100_000n;
       const totalWeight = weights.reduce((sum, weight) => sum + weight, 0n);
       const allocations = allocateBudget({ budget, weights });
