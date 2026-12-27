@@ -5,7 +5,7 @@ import { formatGroupedUnits } from '../src/units';
 
 describe('formatGroupedUnits', () => {
   it('groups the integer part without changing the fraction', () => {
-    assert.equal(formatGroupedUnits(123_456_789_000_000n, 6), '123,456.789');
+    assert.equal(formatGroupedUnits(123_456_789_000n, 6), '123,456.789');
     assert.equal(formatGroupedUnits(1_234_567n, 6, 2), '1.23');
   });
 
