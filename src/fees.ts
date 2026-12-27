@@ -248,3 +248,26 @@ export function checkAffordability(params: AffordabilityParams): AffordabilityRe
   const affordable = params.balance >= maxCost;
   return { maxCost, affordable, shortfall: affordable ? 0n : maxCost - params.balance };
 }
+
+export interface CappedL2ExecutionFeeParams extends FeeCapParams {
+  gasUsed: bigint;
+}
+
+export interface CappedL2ExecutionFee {
+  /** Fee using the EIP-1559 price actually paid by the sender. */
+  l2ExecutionFee: bigint;
+  /** min(baseFeePerGas + maxPriorityFeePerGas, maxFeePerGas). */
+  gasPrice: bigint;
+  validation: FeeCapValidation;
+}
+
+/** Price L2 execution with the EIP-1559 fee cap applied, not just base fee plus tip. */
+export function computeCappedL2ExecutionFee(params: CappedL2ExecutionFeeParams): CappedL2ExecutionFee {
+  assertNonNegative(params.gasUsed, 'gasUsed');
+  const validation = validateFeeCaps(params);
+  return {
+    l2ExecutionFee: params.gasUsed * validation.clampedGasPrice,
+    gasPrice: validation.clampedGasPrice,
+    validation,
+  };
+}
