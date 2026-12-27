@@ -1,6 +1,6 @@
 import { calldataStats } from './calldata';
 import { toCsv } from './csv';
-import { computeFeeBreakdown, type FeeBreakdownParams, type L1ComparisonRow } from './fees';
+import { computeFeeBreakdown, type FeeBreakdownParams, type FeeTier, type L1ComparisonRow } from './fees';
 import { stringifyWithBigints } from './json';
 import { formatEther, formatGwei } from './units';
 
@@ -63,5 +63,17 @@ export function l1ComparisonToCsv(rows: readonly L1ComparisonRow[]): string {
       row.total,
       formatEther(row.total),
     ]),
+  ]);
+}
+
+/** Encode max fee tiers without losing the exact wei values. */
+export function feeTiersToCsv(tiers: readonly FeeTier[]): string {
+  return toCsv([
+    ['marginBps', 'marginPercent', 'maxFeePerGasWei', 'maxFeePerGasGwei'],
+    ...tiers.map((tier) => {
+      const whole = tier.marginBps / 100n;
+      const fraction = (tier.marginBps % 100n).toString().padStart(2, '0');
+      return [tier.marginBps, `${whole}.${fraction}%`, tier.maxFeePerGas, formatGwei(tier.maxFeePerGas)];
+    }),
   ]);
 }

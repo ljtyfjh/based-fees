@@ -2,7 +2,7 @@ import { erc20Approve, erc20Transfer } from './abi';
 import { calldataStats, isHex, normalizeHex } from './calldata';
 import { parseEstimateConfig } from './config';
 import { compareL1BaseFees, computeFeeBreakdown, suggestMaxFeePerGas, suggestMaxFeePerGasTiers } from './fees';
-import { createFeeReport, formatFeeReport, l1ComparisonToCsv, serializeFeeReport } from './report';
+import { createFeeReport, feeTiersToCsv, formatFeeReport, l1ComparisonToCsv, serializeFeeReport } from './report';
 import { gasPreset, gasPresetNames, suggestedGasLimit, validateGasLimit, type GasPresetName } from './gas';
 import { formatEther, formatGwei, parseGwei, parseUnits } from './units';
 
@@ -197,7 +197,7 @@ export function parseCliArgs(argv: string[]): EstimateRequest {
 }
 
 const SUGGEST_FLAGS = new Set(['--base-fee', '--priority-fee', '--margin-bps']);
-const SUGGEST_BOOLEAN_FLAGS = new Set(['--json', '--tiers']);
+const SUGGEST_BOOLEAN_FLAGS = new Set(['--json', '--tiers', '--csv']);
 
 /** Format a basis point value as a percentage with two decimals. */
 function formatBps(bps: bigint): string {
@@ -219,12 +219,16 @@ export function runSuggest(argv: string[]): string {
     ? parseUint(values.get('--margin-bps') as string, '--margin-bps')
     : undefined;
 
+  if (values.has('--json') && values.has('--csv')) throw new UsageError('use either --json or --csv, not both');
+  if (values.has('--csv') && !values.has('--tiers')) throw new UsageError('--csv requires --tiers');
+
   if (values.has('--tiers')) {
     const tiers = suggestMaxFeePerGasTiers({
       baseFeePerGas,
       maxPriorityFeePerGas,
       ...(margin === undefined ? {} : { marginsBps: [margin] }),
     });
+    if (values.has('--csv')) return feeTiersToCsv(tiers);
     if (values.has('--json')) {
       return `${JSON.stringify(
         tiers.map((tier) => ({

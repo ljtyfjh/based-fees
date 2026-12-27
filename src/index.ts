@@ -88,6 +88,7 @@ export {
 
 export {
   createFeeReport,
+  feeTiersToCsv,
   formatFeeReport,
   l1ComparisonToCsv,
   serializeFeeReport,
