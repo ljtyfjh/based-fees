@@ -80,6 +80,14 @@ export {
 } from './fees';
 
 export {
+  assessErc20Approval,
+  type ApprovalAssessment,
+  type ApprovalAssessmentParams,
+  type ApprovalFinding,
+  type ApprovalFindingCode,
+} from './approval';
+
+export {
   allocateBudget,
   type BudgetAllocationParams,
 } from './allocation';
