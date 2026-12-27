@@ -80,6 +80,11 @@ export {
 } from './fees';
 
 export {
+  maxAffordableGas,
+  type AffordableGasParams,
+} from './budget';
+
+export {
   reconcileFeeAllowance,
   type FeeAllowanceParams,
   type FeeAllowanceReconciliation,
