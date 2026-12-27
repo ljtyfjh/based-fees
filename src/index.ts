@@ -80,6 +80,12 @@ export {
 } from './fees';
 
 export {
+  computeReceiptFee,
+  type ReceiptFee,
+  type ReceiptFeeParams,
+} from './receipt';
+
+export {
   BPS_DENOMINATOR,
   MAX_UNIT_DECIMALS,
   formatEther,
