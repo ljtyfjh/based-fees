@@ -1,4 +1,5 @@
 import { erc20Approve, erc20Transfer } from './abi';
+import { assessErc20Approval } from './approval';
 import { calldataStats, isHex, normalizeHex } from './calldata';
 import { parseEstimateConfig } from './config';
 import { compareL1BaseFees, computeFeeBreakdown, suggestMaxFeePerGas, suggestMaxFeePerGasTiers } from './fees';
@@ -26,6 +27,7 @@ Usage:
   based-fees units <wei|gwei|ether> <value>
   based-fees inspect <calldata> [--json]
   based-fees plan --base-fee <gwei> --l1-base-fee <gwei> [options]
+  based-fees approve-check --current <wei> --next <wei> [--reset-required]
 
 estimate options:
   --gas-used <n>          Gas consumed on L2 (or use --gas-preset)
@@ -377,6 +379,28 @@ export function runUnits(argv: string[]): string {
   return `wei   : ${wei.toString()}\ngwei  : ${formatGwei(wei)}\nether : ${formatEther(wei)}\n`;
 }
 
+/** Assess an ERC-20 allowance change. */
+export function runApproveCheck(argv: string[]): string {
+  const values = collectFlags(argv, new Set(['--current', '--next']), new Set(['--reset-required', '--json', '--compact']));
+  for (const flag of ['--current', '--next']) {
+    if (!values.has(flag)) throw new UsageError(`${flag} is required`);
+  }
+  const assessment = assessErc20Approval({
+    currentAllowance: parseUint(values.get('--current') as string, '--current'),
+    nextAllowance: parseUint(values.get('--next') as string, '--next'),
+    resetRequired: values.has('--reset-required'),
+  });
+  if (values.has('--json')) return `${stringifyWithBigints(assessment)}\n`;
+  const lines = [
+    `safe            : ${assessment.safe}`,
+    `unlimited current : ${assessment.unlimitedCurrent}`,
+    `unlimited next    : ${assessment.unlimitedNext}`,
+    ...assessment.findings.map((finding) => `${finding.severity.padEnd(16)}: ${finding.code} — ${finding.message}`),
+  ];
+  if (assessment.findings.length === 0) lines.push('findings        : none');
+  return `${lines.join('\n')}\n`;
+}
+
 /** Build a gas, fee cap and reserve plan. */
 export function runPlan(argv: string[]): string {
   const values = collectFlags(argv, VALUE_FLAGS, COMMON_BOOLEAN_FLAGS);
@@ -458,6 +482,7 @@ function runCliInternal(argv: string[], options: CliOptions): string {
   if (argv[0] === 'units') return runUnits(argv.slice(1));
   if (argv[0] === 'inspect') return runInspect(argv.slice(1));
   if (argv[0] === 'plan') return runPlan(argv.slice(1));
+  if (argv[0] === 'approve-check') return runApproveCheck(argv.slice(1));
 
   const configIndex = argv.indexOf('--config');
   if (configIndex >= 0) {
