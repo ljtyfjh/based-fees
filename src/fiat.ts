@@ -58,3 +58,23 @@ export function quoteNativeTokenInFiat(params: FiatQuoteParams): FiatQuote {
   const formatted = fractionDigits === 0 ? scaleValue.toString() : `${scaleValue.toString()}.${fraction}`;
   return { minorUnits, formatted, fractionDigits };
 }
+
+export interface FiatBudgetParams {
+  /** Fiat amount to fund, e.g. "10.00". */
+  fiatAmount: string;
+  /** Fiat price of one whole native token. */
+  nativeTokenPrice: string;
+}
+
+/**
+ * Minimum whole wei required to cover a fiat budget. The result is rounded up,
+ * so integer truncation can never leave the budget underfunded.
+ */
+export function fiatBudgetToWei(params: FiatBudgetParams): bigint {
+  const fiat = parseDecimalRatio(params.fiatAmount);
+  const price = parseDecimalRatio(params.nativeTokenPrice);
+  if (price.numerator === 0n) throw new RangeError('nativeTokenPrice must be positive');
+  const numerator = fiat.numerator * 10n ** 18n * price.denominator;
+  const denominator = fiat.denominator * price.numerator;
+  return divideRounded(numerator, denominator, 'ceil');
+}

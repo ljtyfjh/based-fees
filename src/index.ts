@@ -81,7 +81,9 @@ export {
 
 export {
   parseDecimalRatio,
+  fiatBudgetToWei,
   quoteNativeTokenInFiat,
+  type FiatBudgetParams,
   type DecimalRatio,
   type FiatQuote,
   type FiatQuoteParams,
