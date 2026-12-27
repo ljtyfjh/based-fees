@@ -80,6 +80,13 @@ export {
 } from './fees';
 
 export {
+  encodeCsvField,
+  toCsv,
+  type CsvRow,
+  type CsvScalar,
+} from './csv';
+
+export {
   createFeeReport,
   formatFeeReport,
   serializeFeeReport,
