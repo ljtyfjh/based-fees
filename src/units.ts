@@ -93,3 +93,19 @@ export function splitByBps(amount: bigint, bps: bigint): BpsSplit {
   const share = (amount * bps) / BPS_DENOMINATOR;
   return { share, remainder: amount - share };
 }
+
+/** Format units with grouped integer digits for human-readable dashboards. */
+export function formatGroupedUnits(
+  value: bigint,
+  decimals: number,
+  maxFractionDigits = decimals,
+  separator = ',',
+): string {
+  if (separator.length !== 1 || /[0-9.]/.test(separator)) {
+    throw new RangeError('separator must be one non-digit, non-period character');
+  }
+  const formatted = formatUnits(value, decimals, maxFractionDigits);
+  const [whole, fraction] = formatted.split('.');
+  const grouped = (whole ?? '0').replace(/\B(?=(\d{3})+(?!\d))/g, separator);
+  return fraction === undefined ? grouped : `${grouped}.${fraction}`;
+}

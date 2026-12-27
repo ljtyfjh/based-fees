@@ -159,6 +159,7 @@ export {
   MAX_UNIT_DECIMALS,
   formatEther,
   formatGwei,
+  formatGroupedUnits,
   formatUnits,
   gweiToWei,
   parseEther,
