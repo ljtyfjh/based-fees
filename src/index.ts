@@ -80,6 +80,12 @@ export {
 } from './fees';
 
 export {
+  reconcileFeeAllowance,
+  type FeeAllowanceParams,
+  type FeeAllowanceReconciliation,
+} from './allowance';
+
+export {
   computeReceiptFee,
   type ReceiptFee,
   type ReceiptFeeParams,
