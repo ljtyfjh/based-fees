@@ -1,5 +1,6 @@
 import { calldataStats } from './calldata';
-import { computeFeeBreakdown, type FeeBreakdownParams } from './fees';
+import { toCsv } from './csv';
+import { computeFeeBreakdown, type FeeBreakdownParams, type L1ComparisonRow } from './fees';
 import { stringifyWithBigints } from './json';
 import { formatEther, formatGwei } from './units';
 
@@ -49,4 +50,18 @@ export function formatFeeReport(report: FeeReport): string {
   ];
   const width = Math.max(...rows.map(([label]) => label.length));
   return `${rows.map(([label, value]) => `${label.padEnd(width)} : ${value}`).join('\n')}\n`;
+}
+
+/** Encode an L1 base fee comparison for spreadsheets and data pipelines. */
+export function l1ComparisonToCsv(rows: readonly L1ComparisonRow[]): string {
+  return toCsv([
+    ['l1BaseFeeWei', 'l1BaseFeeGwei', 'l1DataFeeWei', 'totalWei', 'totalEth'],
+    ...rows.map((row) => [
+      row.l1BaseFee,
+      formatGwei(row.l1BaseFee),
+      row.l1DataFee,
+      row.total,
+      formatEther(row.total),
+    ]),
+  ]);
 }

@@ -2,7 +2,7 @@ import { erc20Approve, erc20Transfer } from './abi';
 import { calldataStats, isHex, normalizeHex } from './calldata';
 import { parseEstimateConfig } from './config';
 import { compareL1BaseFees, computeFeeBreakdown, suggestMaxFeePerGas, suggestMaxFeePerGasTiers } from './fees';
-import { createFeeReport, formatFeeReport, serializeFeeReport } from './report';
+import { createFeeReport, formatFeeReport, l1ComparisonToCsv, serializeFeeReport } from './report';
 import { gasPreset, gasPresetNames, suggestedGasLimit, validateGasLimit, type GasPresetName } from './gas';
 import { formatEther, formatGwei, parseGwei, parseUnits } from './units';
 
@@ -267,10 +267,11 @@ export function runSuggest(argv: string[]): string {
 }
 
 const COMPARE_FLAGS = new Set([...VALUE_FLAGS, '--l1-base-fees']);
+const COMPARE_BOOLEAN_FLAGS = new Set(['--json', '--csv']);
 
 /** Format a comparison of the same transaction across L1 base fees. */
 export function runCompare(argv: string[]): string {
-  const values = collectFlags(argv, COMPARE_FLAGS, COMMON_BOOLEAN_FLAGS);
+  const values = collectFlags(argv, COMPARE_FLAGS, COMPARE_BOOLEAN_FLAGS);
   const l1Raw = values.get('--l1-base-fees');
   if (!values.has('--base-fee')) throw new UsageError('missing required option(s): --base-fee');
   if (!l1Raw) throw new UsageError('missing required option(s): --l1-base-fees');
@@ -289,6 +290,9 @@ export function runCompare(argv: string[]): string {
     },
     l1Raw.split(',').map((part) => parseGweiFlag(part.trim(), '--l1-base-fees')),
   );
+
+  if (values.has('--json') && values.has('--csv')) throw new UsageError('use either --json or --csv, not both');
+  if (values.has('--csv')) return l1ComparisonToCsv(rows);
 
   if (values.has('--json')) {
     return `${JSON.stringify(

@@ -89,6 +89,7 @@ export {
 export {
   createFeeReport,
   formatFeeReport,
+  l1ComparisonToCsv,
   serializeFeeReport,
   type FeeReport,
 } from './report';
