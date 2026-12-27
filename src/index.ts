@@ -80,6 +80,14 @@ export {
 } from './fees';
 
 export {
+  BASE_MAINNET,
+  BASE_SEPOLIA,
+  CHAIN_PRESETS,
+  type ChainPreset,
+  type NativeCurrency,
+} from './chains';
+
+export {
   compareL2BaseFees,
   type L2ComparisonRow,
 } from './compare-l2';
