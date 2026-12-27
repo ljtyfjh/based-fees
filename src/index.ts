@@ -80,6 +80,13 @@ export {
 } from './fees';
 
 export {
+  createFeeReport,
+  formatFeeReport,
+  serializeFeeReport,
+  type FeeReport,
+} from './report';
+
+export {
   parseEstimateConfig,
 } from './config';
 
