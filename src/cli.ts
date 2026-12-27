@@ -1,6 +1,8 @@
 import { erc20Approve, erc20Transfer } from './abi';
 import { calldataStats, isHex, normalizeHex } from './calldata';
+import { parseEstimateConfig } from './config';
 import { compareL1BaseFees, computeFeeBreakdown, suggestMaxFeePerGas, suggestMaxFeePerGasTiers } from './fees';
+import { createFeeReport, formatFeeReport, serializeFeeReport } from './report';
 import { gasPreset, gasPresetNames, suggestedGasLimit, validateGasLimit, type GasPresetName } from './gas';
 import { formatEther, formatGwei, parseGwei, parseUnits } from './units';
 
@@ -26,6 +28,7 @@ estimate options:
   --priority-fee <gwei>   Max priority fee per gas (default: 0)
   --l1-base-fee <gwei>    L1 base fee per gas (required)
   --calldata <hex>        Transaction calldata (default: 0x)
+  --config <path>         Read estimate JSON ('-' reads stdin)
   --erc20-transfer <to>   Build transfer calldata (needs --amount)
   --erc20-approve <who>   Build approve calldata (needs --amount)
   --amount <n>            Amount for --erc20-transfer/--erc20-approve
@@ -339,6 +342,14 @@ export function runUnits(argv: string[]): string {
 export interface CliOptions {
   /** Version reported by --version. */
   version?: string;
+  /** File reader used by --config; '-' should read standard input. */
+  readFile?: (path: string) => string;
+}
+
+/** Render an estimate from a JSON configuration string. */
+export function runEstimateConfig(text: string, json = false): string {
+  const report = createFeeReport(parseEstimateConfig(text));
+  return json ? serializeFeeReport(report) : formatFeeReport(report);
 }
 
 /** Format an estimate report for the given CLI arguments. */
@@ -348,6 +359,18 @@ export function runCli(argv: string[], options: CliOptions = {}): string {
   if (argv[0] === 'suggest') return runSuggest(argv.slice(1));
   if (argv[0] === 'compare') return runCompare(argv.slice(1));
   if (argv[0] === 'units') return runUnits(argv.slice(1));
+
+  const configIndex = argv.indexOf('--config');
+  if (configIndex >= 0) {
+    const path = argv[configIndex + 1];
+    if (path === undefined || path.startsWith('--')) throw new UsageError('--config requires a file path or -');
+    const remaining = argv.filter((arg, index) => arg !== 'estimate' && index !== configIndex && index !== configIndex + 1);
+    if (remaining.some((arg) => arg !== '--json')) {
+      throw new UsageError('--config can only be combined with --json');
+    }
+    if (!options.readFile) throw new UsageError('config file input is unavailable in this environment');
+    return runEstimateConfig(options.readFile(path), remaining.includes('--json'));
+  }
 
   const request = parseCliArgs(argv);
   const breakdown = computeFeeBreakdown({
