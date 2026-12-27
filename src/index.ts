@@ -80,6 +80,15 @@ export {
 } from './fees';
 
 export {
+  parseDecimalRatio,
+  quoteNativeTokenInFiat,
+  type DecimalRatio,
+  type FiatQuote,
+  type FiatQuoteParams,
+  type RoundingMode,
+} from './fiat';
+
+export {
   CLI_EXIT_CODES,
   cliExitCode,
   formatCliError,
