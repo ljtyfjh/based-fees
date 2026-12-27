@@ -83,6 +83,8 @@ export {
   BASE_MAINNET,
   BASE_SEPOLIA,
   CHAIN_PRESETS,
+  chainPresetNames,
+  resolveChainPreset,
   type ChainPreset,
   type NativeCurrency,
 } from './chains';

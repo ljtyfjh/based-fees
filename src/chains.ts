@@ -35,3 +35,24 @@ export const BASE_SEPOLIA: ChainPreset = Object.freeze({
 });
 
 export const CHAIN_PRESETS = Object.freeze([BASE_MAINNET, BASE_SEPOLIA] as const);
+
+/** Resolve a chain by preset object, chain ID, full name or short name. */
+export function resolveChainPreset(identifier: ChainPreset | number | string): ChainPreset {
+  if (typeof identifier === 'object') return identifier;
+  const normalized = String(identifier).trim().toLowerCase();
+  const match = CHAIN_PRESETS.find(
+    (chain) =>
+      String(chain.chainId) === normalized ||
+      chain.shortName.toLowerCase() === normalized ||
+      chain.name.toLowerCase() === normalized,
+  );
+  if (!match) {
+    throw new RangeError(`unknown chain ${JSON.stringify(identifier)}; known: ${chainPresetNames().join(', ')}`);
+  }
+  return match;
+}
+
+/** Short names accepted by `resolveChainPreset`. */
+export function chainPresetNames(): string[] {
+  return CHAIN_PRESETS.map((chain) => chain.shortName);
+}
