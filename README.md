@@ -165,7 +165,28 @@ encodeUint256(1n); // 0x...0001 as a 32-byte word
 
 Available: `erc20Transfer`, `erc20TransferFrom`, `erc20Approve`, `erc20BalanceOf`,
 `erc20Allowance`, plus the raw `encodeUint256` / `encodeAddress` helpers and the
-`ERC20_SELECTORS` table.
+`ERC20_SELECTORS` table. The matching decoders validate selectors and exact calldata
+lengths, so truncated or trailing input is rejected instead of silently decoded.
+
+Inspect calldata directly, including its byte and gas statistics:
+
+```bash
+npx based-fees inspect 0xa9059cbb000000000000000000000000111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000003e8
+npx based-fees inspect 0xa9059cbb000000000000000000000000111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000003e8 --json
+```
+
+For multisend preparation, `summarizeErc20Batch` returns every encoded call plus the
+total token amount, calldata bytes and calldata gas.
+
+```ts
+import { decodeErc20Call, summarizeErc20Batch } from 'based-fees';
+
+decodeErc20Call(erc20Transfer('0x1111111111111111111111111111111111111111', 1_000n));
+// { type: 'transfer', to: '0x1111…1111', amount: 1000n }
+
+summarizeErc20Batch([{ to: '0x1111111111111111111111111111111111111111', amount: 1_000n }]).count;
+// 1
+```
 
 Guard against the classic infinite-approval footgun:
 
