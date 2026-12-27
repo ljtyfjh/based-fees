@@ -288,6 +288,11 @@ Defaults: `overhead = 188`, `scalar = 684000`.
 | `validateFeeCaps(params)` | Validates fee caps and clamps the payable price |
 | `compareL1BaseFees(params, fees)` | Prices one transaction across several L1 base fees |
 | `checkAffordability(params)` | Worst case cost vs. balance, with shortfall |
+| `maxAffordableGas(params)` | Largest gas amount a balance can cover |
+| `computeCappedL2ExecutionFee(params)` | Execution fee with the EIP-1559 cap applied |
+| `computeReceiptFee(params)` | Actual cost from receipt gas and price |
+| `reconcileFeeAllowance(params)` | Reserved vs. actual transaction cost |
+| `compareL2BaseFees(params, fees)` | Prices one transaction across L2 base fees |
 | `functionSelector(calldata)` | Extracts the 4-byte selector |
 | `calldataStats(data)` | Byte counts and calldata gas |
 | `joinHex(...parts)` | Concatenates hex fragments |
