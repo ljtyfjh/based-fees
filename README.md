@@ -200,6 +200,29 @@ isUnlimitedApproval(1_000n);       // false
 Anything at or above `2^255` counts as unlimited, matching what wallets and block
 explorers flag.
 
+Assess the complete allowance transition before signing. This catches unlimited
+approvals, tokens that require a zero-allowance reset, and permission increases:
+
+```ts
+import { assessErc20Approval } from 'based-fees';
+
+const assessment = assessErc20Approval({
+  currentAllowance: 10n,
+  nextAllowance: 20n,
+  resetRequired: true,
+});
+
+assessment.safe;        // false
+assessment.findings;    // reset-required and allowance-increase
+```
+
+The same check is available from the CLI, including JSON output for automation:
+
+```bash
+npx based-fees approve-check --current 0 --next 1000
+npx based-fees approve-check --current 10 --next 20 --reset-required --json
+```
+
 ## Certificate of scope
 
 Only the pre-Ecotone L1 data fee formula and these five ERC-20 encoders are
@@ -384,6 +407,7 @@ Defaults: `overhead = 188`, `scalar = 684000`.
 | `suggestMaxFeePerGas(params)` | Suggests a `maxFeePerGas` with a base fee margin |
 | `suggestMaxFeePerGasTiers(params)` | Suggests several margins at once |
 | `isUnlimitedApproval(amount)` | Flags `2^255`+ ERC-20 allowances |
+| `assessErc20Approval(params)` | Assesses unlimited, reset-required and increased allowances |
 | `normalizeHex(value)` / `isHex(value)` | Validate and normalize hex input |
 | `gasPreset(name)` | Gas usage estimate for a common transaction |
 | `validateGasLimit(params)` / `suggestedGasLimit(n)` | Gas limit validation and headroom |
