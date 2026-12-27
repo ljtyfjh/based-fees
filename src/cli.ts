@@ -2,6 +2,7 @@ import { erc20Approve, erc20Transfer } from './abi';
 import { calldataStats, isHex, normalizeHex } from './calldata';
 import { parseEstimateConfig } from './config';
 import { compareL1BaseFees, computeFeeBreakdown, suggestMaxFeePerGas, suggestMaxFeePerGasTiers } from './fees';
+import { quoteNativeTokenInFiat } from './fiat';
 import { createFeeReport, feeTiersToCsv, formatFeeReport, l1ComparisonToCsv, serializeFeeReport } from './report';
 import { gasPreset, gasPresetNames, suggestedGasLimit, validateGasLimit, type GasPresetName } from './gas';
 import { formatEther, formatGwei, parseGwei, parseUnits } from './units';
@@ -34,6 +35,8 @@ estimate options:
   --amount <n>            Amount for --erc20-transfer/--erc20-approve
   --gas-limit <n>         Validate a gas limit against the expected usage
   --block-gas-limit <n>   Chain ceiling for the gas limit check
+  --eth-price <value>     Fiat price of one ETH for a total cost quote
+  --fiat-code <code>      Three-letter fiat code (default: USD)
   --overhead <n>          L1 data fee overhead (default: 188)
   --scalar <n>            L1 data fee scalar (default: 684000)
 
@@ -70,6 +73,10 @@ export interface EstimateRequest {
   gasLimit?: bigint;
   /** Optional chain ceiling (e.g. current block gas limit) for the same check. */
   blockGasLimit?: bigint;
+  /** Fiat price of one whole native token. */
+  ethPrice?: string;
+  /** Three-letter display code used with ethPrice. */
+  fiatCode?: string;
   /** Emit machine readable JSON instead of a text report. */
   json?: boolean;
 }
@@ -89,6 +96,8 @@ const VALUE_FLAGS = new Set([
   '--l1-base-fees',
   '--gas-limit',
   '--block-gas-limit',
+  '--eth-price',
+  '--fiat-code',
 ]);
 
 function parseUint(raw: string, flag: string): bigint {
@@ -175,6 +184,12 @@ export function parseCliArgs(argv: string[]): EstimateRequest {
   }
 
   const calldata = resolveCalldata(values);
+  const ethPrice = values.get('--eth-price');
+  const fiatCode = (values.get('--fiat-code') ?? 'USD').toUpperCase();
+  if (!/^[A-Z]{3}$/.test(fiatCode)) throw new UsageError('--fiat-code must be a three-letter code');
+  if (values.has('--fiat-code') && ethPrice === undefined) {
+    throw new UsageError('--fiat-code requires --eth-price');
+  }
 
   const overhead = values.has('--overhead') ? parseUint(values.get('--overhead') as string, '--overhead') : undefined;
   const scalar = values.has('--scalar') ? parseUint(values.get('--scalar') as string, '--scalar') : undefined;
@@ -193,6 +208,7 @@ export function parseCliArgs(argv: string[]): EstimateRequest {
     ...(values.has('--block-gas-limit')
       ? { blockGasLimit: parseUint(values.get('--block-gas-limit') as string, '--block-gas-limit') }
       : {}),
+    ...(ethPrice === undefined ? {} : { ethPrice, fiatCode }),
     ...(values.has('--json') ? { json: true } : {}),
   };
 }
@@ -400,6 +416,9 @@ function runCliInternal(argv: string[], options: CliOptions): string {
   });
 
   const stats = calldataStats(request.calldata);
+  const fiatQuote = request.ethPrice === undefined
+    ? undefined
+    : quoteNativeTokenInFiat({ amountWei: breakdown.total, nativeTokenPrice: request.ethPrice });
 
   if (request.json) {
     return `${JSON.stringify(
@@ -412,6 +431,9 @@ function runCliInternal(argv: string[], options: CliOptions): string {
         l1DataFeeWei: breakdown.l1DataFee.toString(),
         totalWei: breakdown.total.toString(),
         totalEth: formatEther(breakdown.total),
+        ...(fiatQuote === undefined
+          ? {}
+          : { fiatTotal: fiatQuote.formatted, fiatCode: request.fiatCode, nativeTokenPrice: request.ethPrice }),
       },
       null,
       2,
@@ -426,6 +448,8 @@ function runCliInternal(argv: string[], options: CliOptions): string {
     ['total', `${formatEther(breakdown.total)} ETH`],
     ['total (gwei)', `${formatGwei(breakdown.total)} gwei`],
   ];
+  if (fiatQuote !== undefined) rows.push(['fiat total', `${fiatQuote.formatted} ${request.fiatCode ?? 'USD'}`]);
+
   if (request.gasLimit !== undefined) {
     const validation = validateGasLimit({
       gasUsed: request.gasUsed,
