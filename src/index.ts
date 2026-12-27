@@ -80,6 +80,11 @@ export {
 } from './fees';
 
 export {
+  decodeErc20Transfer,
+  type DecodedErc20Transfer,
+} from './abi-decode';
+
+export {
   summarizeErc20Batch,
   type Erc20BatchSummary,
 } from './batch';
