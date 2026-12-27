@@ -50,6 +50,7 @@ suggest options:
 
 common options:
   --json                  Emit JSON instead of a text report
+  --compact               Minify JSON output (requires --json)
   -v, --version           Print the version
   -h, --help              Show this help
 `;
@@ -105,7 +106,7 @@ function parseGweiFlag(raw: string, flag: string): bigint {
   }
 }
 
-const COMMON_BOOLEAN_FLAGS = new Set(['--json']);
+const COMMON_BOOLEAN_FLAGS = new Set(['--json', '--compact']);
 
 function collectFlags(args: string[], allowed: Set<string>, booleans: Set<string>): Map<string, string> {
   const values = new Map<string, string>();
@@ -197,7 +198,7 @@ export function parseCliArgs(argv: string[]): EstimateRequest {
 }
 
 const SUGGEST_FLAGS = new Set(['--base-fee', '--priority-fee', '--margin-bps']);
-const SUGGEST_BOOLEAN_FLAGS = new Set(['--json', '--tiers', '--csv']);
+const SUGGEST_BOOLEAN_FLAGS = new Set(['--json', '--tiers', '--csv', '--compact']);
 
 /** Format a basis point value as a percentage with two decimals. */
 function formatBps(bps: bigint): string {
@@ -271,7 +272,7 @@ export function runSuggest(argv: string[]): string {
 }
 
 const COMPARE_FLAGS = new Set([...VALUE_FLAGS, '--l1-base-fees']);
-const COMPARE_BOOLEAN_FLAGS = new Set(['--json', '--csv']);
+const COMPARE_BOOLEAN_FLAGS = new Set(['--json', '--csv', '--compact']);
 
 /** Format a comparison of the same transaction across L1 base fees. */
 export function runCompare(argv: string[]): string {
@@ -324,7 +325,7 @@ const UNIT_DECIMALS: Record<string, number> = { wei: 0, gwei: 9, ether: 18 };
 
 /** Convert a value between wei, gwei and ether. */
 export function runUnits(argv: string[]): string {
-  const values = argv.filter((arg) => arg !== '--json');
+  const values = argv.filter((arg) => arg !== '--json' && arg !== '--compact');
   const json = values.length !== argv.length;
   const [unitRaw, valueRaw] = values;
   if (unitRaw === undefined || valueRaw === undefined) {
@@ -362,6 +363,13 @@ export function runEstimateConfig(text: string, json = false): string {
 
 /** Format an estimate report for the given CLI arguments. */
 export function runCli(argv: string[], options: CliOptions = {}): string {
+  const output = runCliInternal(argv, options);
+  if (!argv.includes('--compact')) return output;
+  if (!argv.includes('--json')) throw new UsageError('--compact requires --json');
+  return `${JSON.stringify(JSON.parse(output))}\n`;
+}
+
+function runCliInternal(argv: string[], options: CliOptions): string {
   if (argv.includes('--version') || argv.includes('-v')) return `${options.version ?? 'unknown'}\n`;
   if (argv.length === 0 || argv.includes('-h') || argv.includes('--help')) return USAGE;
   if (argv[0] === 'suggest') return runSuggest(argv.slice(1));
