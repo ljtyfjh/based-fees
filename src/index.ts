@@ -80,6 +80,11 @@ export {
 } from './fees';
 
 export {
+  parseJsonRecord,
+  stringifyWithBigints,
+} from './json';
+
+export {
   BASE_MAINNET,
   BASE_SEPOLIA,
   CHAIN_PRESETS,
