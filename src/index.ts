@@ -80,6 +80,11 @@ export {
 } from './fees';
 
 export {
+  allocateBudget,
+  type BudgetAllocationParams,
+} from './allocation';
+
+export {
   createTransactionPlan,
   rankTransactionPlans,
   type RankedTransactionPlan,
