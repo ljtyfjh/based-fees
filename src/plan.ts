@@ -46,3 +46,25 @@ export function createTransactionPlan(params: TransactionPlanParams): Transactio
     ...(affordable === false ? { shortfall: recommendedReserve - (params.balance ?? 0n) } : {}),
   };
 }
+
+export interface RankedTransactionPlan {
+  rank: number;
+  originalIndex: number;
+  plan: TransactionPlan;
+}
+
+/** Rank plans by estimated cost, then by recommended reserve, without mutating input. */
+export function rankTransactionPlans(plans: readonly TransactionPlan[]): RankedTransactionPlan[] {
+  return plans
+    .map((plan, originalIndex) => ({ plan, originalIndex }))
+    .sort((a, b) => {
+      if (a.plan.estimatedTotal !== b.plan.estimatedTotal) {
+        return a.plan.estimatedTotal < b.plan.estimatedTotal ? -1 : 1;
+      }
+      if (a.plan.recommendedReserve !== b.plan.recommendedReserve) {
+        return a.plan.recommendedReserve < b.plan.recommendedReserve ? -1 : 1;
+      }
+      return a.originalIndex - b.originalIndex;
+    })
+    .map((entry, index) => ({ rank: index + 1, ...entry }));
+}

@@ -81,6 +81,8 @@ export {
 
 export {
   createTransactionPlan,
+  rankTransactionPlans,
+  type RankedTransactionPlan,
   type TransactionPlan,
   type TransactionPlanParams,
 } from './plan';
