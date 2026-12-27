@@ -4,6 +4,7 @@ import { parseEstimateConfig } from './config';
 import { compareL1BaseFees, computeFeeBreakdown, suggestMaxFeePerGas, suggestMaxFeePerGasTiers } from './fees';
 import { quoteNativeTokenInFiat } from './fiat';
 import { createFeeReport, feeTiersToCsv, formatFeeReport, l1ComparisonToCsv, serializeFeeReport } from './report';
+import { formatCalldataInspection, inspectErc20Calldata, serializeCalldataInspection } from './inspect';
 import { gasPreset, gasPresetNames, suggestedGasLimit, validateGasLimit, type GasPresetName } from './gas';
 import { formatEther, formatGwei, parseGwei, parseUnits } from './units';
 
@@ -21,6 +22,7 @@ Usage:
   based-fees suggest --base-fee <gwei> [options]
   based-fees compare --base-fee <gwei> --l1-base-fees <list> [options]
   based-fees units <wei|gwei|ether> <value>
+  based-fees inspect <calldata> [--json]
 
 estimate options:
   --gas-used <n>          Gas consumed on L2 (or use --gas-preset)
@@ -364,6 +366,22 @@ export function runUnits(argv: string[]): string {
   return `wei   : ${wei.toString()}\ngwei  : ${formatGwei(wei)}\nether : ${formatEther(wei)}\n`;
 }
 
+/** Decode and summarize ERC-20 calldata. */
+export function runInspect(argv: string[]): string {
+  const values = argv.filter((arg) => arg !== '--json' && arg !== '--compact');
+  const json = values.length !== argv.length;
+  if (values.length !== 1 || values[0] === undefined) {
+    throw new UsageError('usage: based-fees inspect <calldata> [--json]');
+  }
+  let inspection: ReturnType<typeof inspectErc20Calldata>;
+  try {
+    inspection = inspectErc20Calldata(values[0]);
+  } catch (error) {
+    throw new UsageError(error instanceof Error ? error.message : String(error));
+  }
+  return json ? serializeCalldataInspection(inspection) : formatCalldataInspection(inspection);
+}
+
 export interface CliOptions {
   /** Version reported by --version. */
   version?: string;
@@ -391,6 +409,7 @@ function runCliInternal(argv: string[], options: CliOptions): string {
   if (argv[0] === 'suggest') return runSuggest(argv.slice(1));
   if (argv[0] === 'compare') return runCompare(argv.slice(1));
   if (argv[0] === 'units') return runUnits(argv.slice(1));
+  if (argv[0] === 'inspect') return runInspect(argv.slice(1));
 
   const configIndex = argv.indexOf('--config');
   if (configIndex >= 0) {

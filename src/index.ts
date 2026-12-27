@@ -80,6 +80,13 @@ export {
 } from './fees';
 
 export {
+  formatCalldataInspection,
+  inspectErc20Calldata,
+  serializeCalldataInspection,
+  type CalldataInspection,
+} from './inspect';
+
+export {
   decodeErc20Transfer,
   decodeErc20Approve,
   decodeErc20Call,
