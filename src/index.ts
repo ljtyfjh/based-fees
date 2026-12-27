@@ -80,6 +80,12 @@ export {
 } from './fees';
 
 export {
+  CLI_EXIT_CODES,
+  cliExitCode,
+  formatCliError,
+} from './cli-error';
+
+export {
   encodeCsvField,
   toCsv,
   type CsvRow,
